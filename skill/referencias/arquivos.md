@@ -54,6 +54,7 @@ CsvHelper::writeRejectedCsv('rejeitados.csv', $r['data']['errors'], $base);   //
 - Outras opções: `header_row`, `has_header`, `columns`, `types`, `convert`, `empty_as_null`, `validate_row` (fn → `true` ou `['valid', 'first_error']`), `required_headers`, `stop_on_error`, `delimiter`, `encoding`, `on_progress`.
 - Também: `detectEncoding`, `detectDelimiter`, `headers`, `setBaseDirectory`, `setMaxFileSize` (padrão 100 MB), `setDefaultChunkSize`.
 - Erros com texto seguro para o usuário são `CsvHelperException`.
+- CSV grande: `'bulk' => true` grava cada lote (`chunk_size`) num único INSERT (`insertMany`), só no modo insert; erro de banco descarta e reporta o lote inteiro. `'truncate_before' => true` faz DELETE da tabela na transação do `atomic` (exige `atomic`; rollback devolve os dados antigos); resultado ganha `data.truncated`.
 - CSV grande (mais de alguns segundos): rode o `import` dentro de um job da fila (ficha `fila.md`).
 
 ## SheetToTableHelper (planilha → tabela pelo cabeçalho)

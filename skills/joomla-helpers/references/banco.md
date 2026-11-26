@@ -48,7 +48,8 @@ $m = new PedidoModel();            // ou PedidoModel::query()
 | Método | Faz |
 |---|---|
 | `create(array)` | INSERT respeitando fillable/guarded e timestamps; devolve o registro |
-| `createMany(array $lista)` | vários |
+| `createMany(array $lista)` | vários, um INSERT + releitura por linha, em transação |
+| `insertMany(array $linhas)` | vários num único INSERT multi-linha; devolve nº de linhas, não relê (serve em tabela sem PK), sem transação própria; lotes de até ~1000 |
 | `update($id, array)` | devolve o registro atualizado |
 | `updateOrCreate(array $condicoes, array $dados)` | upsert simples |
 | `updateWhere(array)` / `deleteWhere()` | em massa pelos filtros; **sem where lança exceção**, salvo `->allowMassOperation()` |

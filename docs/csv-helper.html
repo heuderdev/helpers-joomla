@@ -346,6 +346,7 @@ if ($r[&#x27;success&#x27;]) {
 <ul>
     <li><strong>Definição implícita de tipos pela tabela:</strong> Se a tabela do banco possuir uma coluna <code>saldo DECIMAL(10,2)</code> e outra <code>ativo INT</code>, o helper mapeia e converte as strings correspondentes do CSV para float e int automaticamente.</li>
     <li><strong>Isolamento de lote por Savepoint (DbTransactionHelper):</strong> Cada lote de linhas é importado dentro de uma transação do banco. Se uma linha específica falhar por um erro de banco (violando um índice UNIQUE, por exemplo), <strong>apenas aquela linha é revertida</strong> via savepoint interno da transação. As outras linhas bem-sucedidas do lote são salvas normalmente, e a falha é registrada amigavelmente no relatório geral para o usuário.</li>
+    <li><strong>Modo em lote (<code>bulk</code>):</strong> para arquivos grandes, cada lote de <code>chunk_size</code> linhas vira <strong>um único INSERT</strong> multi-linha (<a href="orm-base-escrita.html#insertMany"><code>OrmBase::insertMany()</code></a>), num savepoint por lote. Um erro de banco descarta o lote inteiro, e não só a linha. Veja <a href="#import-bulk">Importação em lote</a>.</li>
 </ul>
 
 <div class="codigo">
@@ -428,9 +429,51 @@ $relatorio = CsvHelper::import(
             <td><code>true</code></td>
             <td>Habilita o carregamento automático dos tipos de dados de cada coluna diretamente da definição da tabela física do banco de dados.</td>
         </tr>
+        <tr>
+            <td><code>bulk</code></td>
+            <td>bool</td>
+            <td><code>false</code></td>
+            <td>Cada lote (<code>chunk_size</code>) vira <strong>um</strong> INSERT multi-linha com <a href="orm-base-escrita.html#insertMany"><code>insertMany()</code></a>. Muito mais rápido em arquivos grandes e funciona em tabela sem chave primária. Um erro de banco descarta e reporta o lote inteiro. Só no <code>mode</code> <code>'insert'</code>: com <code>'upsert'</code> lança <code>InvalidArgumentException</code>.</td>
+        </tr>
+        <tr>
+            <td><code>truncate_before</code></td>
+            <td>bool</td>
+            <td><code>false</code></td>
+            <td>Apaga todas as linhas da tabela antes de gravar, na mesma transação do <code>atomic</code>. Se a importação falhar, os dados antigos voltam. Exige <code>atomic =&gt; true</code> (senão lança <code>InvalidArgumentException</code>) e não apaga nada com <code>dry_run</code>. Com <code>orm.softDeletes</code>, só marca <code>deleted_at</code>.</td>
+        </tr>
     </tbody>
 </table>
 </div>
+
+<h3 id="import-bulk">Importação em lote (<code>bulk</code>)</h3>
+<p>Sem <code>bulk</code>, cada linha custa cerca de quatro comandos no banco: savepoint, INSERT, SELECT de releitura e liberação do savepoint. Num CSV de 456 mil linhas isso passa de 1,8 milhão de idas ao banco. Com <code>bulk</code> e <code>chunk_size</code> de 1000, são 457 INSERTs.</p>
+
+<div class="codigo">
+<div class="titulo-codigo">Recarregando uma tabela inteira a partir do CSV</div>
+<pre><code data-lang="php">$relatorio = CsvHelper::import($arquivo, '#__ferias_ps', null, [
+    'mapping'         =&gt; $mapeamento,
+    'types'           =&gt; $tipos,
+    'empty_as_null'   =&gt; true,
+    'chunk_size'      =&gt; 1000,
+    'stop_on_error'   =&gt; true,
+    'atomic'          =&gt; true,   // exigido pelo truncate_before
+    'bulk'            =&gt; true,   // um INSERT por lote
+    'truncate_before' =&gt; true,   // DELETE da tabela, na mesma transação
+    'orm'             =&gt; ['timestamps' =&gt; false],
+]);
+
+// $relatorio['data']['inserted_rows'], ['rolled_back'], ['truncated']
+</code></pre>
+</div>
+
+<ul>
+    <li><strong>O que continua valendo:</strong> <code>mapping</code>, <code>types</code>, <code>convert</code>, <code>empty_as_null</code>, <code>rules</code>, <code>defaults</code>, timestamps, <code>casts</code>, <code>fillable</code> e <code>guarded</code>. Colunas do CSV que não existem na tabela são descartadas e continuam listadas nos avisos.</li>
+    <li><strong>Erros:</strong> conversão e validação continuam por linha. Um erro de banco gera <strong>uma</strong> entrada em <code>errors</code> para o lote (<code>line</code> = primeira linha, <code>data.first_line</code> e <code>data.last_line</code>) e conta o lote todo em <code>skipped_rows</code>. Com <code>stop_on_error</code>, a importação para com a faixa de linhas na mensagem.</li>
+    <li><strong>Savepoint por lote:</strong> no PostgreSQL, um INSERT que falha aborta a transação do <code>atomic</code>. O savepoint isola a falha naquele lote, para os seguintes não falharem com "current transaction is aborted".</li>
+    <li><strong>DELETE, não TRUNCATE:</strong> no MySQL, <code>TRUNCATE</code> faz commit implícito e impediria o rollback. Por isso o <code>truncate_before</code> usa <code>deleteWhere()</code>, que é mais lento em tabelas enormes mas pode ser desfeito.</li>
+    <li><strong>Tamanho do lote:</strong> o INSERT do lote inteiro precisa caber no <code>max_allowed_packet</code> do MySQL. Até 1000 linhas com 15 a 20 colunas fica bem abaixo do limite padrão.</li>
+    <li>O resultado ganha <code>data.truncated</code>: <code>true</code> se a tabela foi limpa e a importação foi confirmada.</li>
+</ul>
 </div>
 
 <h2 id="tipagem" data-titulo="Mapeamento de tipos">Mapeamento de tipos</h2>
