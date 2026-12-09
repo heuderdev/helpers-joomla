@@ -119,15 +119,18 @@ FormatHelper::number($v, 2); percent(12.5); bytes(1536); name('MARIA DA SILVA');
 ```
 - Não lança; valor inválido volta como veio (texto) ou ''. Formatar não valida (CPF errado sai formatado): valide com ValidationHelper. Na view, escape a saída.
 
-## DocumentoMaskerHelper (mascarar e validar CPF/CNPJ)
+## DocumentoMaskerHelper (validar, mascarar, formatar e limpar CPF/CNPJ)
 
 ```php
 DocumentoMaskerHelper::mascarar('529.982.247-25');      // '529.***.***-25' · CNPJ: '11.2**.***/****-81' · alfanumérico: '12.A**.***/****-35'
 DocumentoMaskerHelper::mascarar('123');                 // 'CPF-INVÁLIDO' (constantes CPF_INVALIDO / CNPJ_INVALIDO)
 DocumentoMaskerHelper::mascarar($doc, true);            // inválido lança DocumentoMaskerHelperException (InvalidArgumentException)
-DocumentoMaskerHelper::validar($doc); validarCpf($v); validarCnpj($v); tipo($doc) /* 'cpf'|'cnpj'|null */; limpar($doc) /* '12ABC34501DE35' */
+DocumentoMaskerHelper::validar($doc); validarCPF($v); validarCNPJ($v); tipo($doc) /* 'cpf'|'cnpj'|null */
+DocumentoMaskerHelper::paraBanco('529.982.247-25');     // '52998224725' (válido, sem pontuação; null se inválido) — use para gravar
+DocumentoMaskerHelper::formatar('12ABC34501DE35');      // '12.ABC.345/01DE-35' (completo para exibir) · formatarCpf / formatarCnpj
+DocumentoMaskerHelper::limpar($doc);                    // só tira a pontuação, não valida
 ```
-- Só mascara documento válido (Módulo 11). Aceita CNPJ alfanumérico (letras nas 12 primeiras posições), que as regras `cpf`/`cnpj` do ValidationHelper recusam. Grave `limpar()` em coluna `VARCHAR(14)`, nunca numérica. A mensagem da exceção não traz o documento. Sem dependências.
+- Só mascara documento válido (Módulo 11). Aceita CNPJ alfanumérico (letras nas 12 primeiras posições), que as regras `cpf`/`cnpj` do ValidationHelper recusam. Grave `paraBanco()` em coluna `VARCHAR(14)` e busque pelo valor limpo com `=`, nunca numérica. A mensagem da exceção não traz o documento. Nome de método não diferencia maiúsculas: `validarCpf()` também funciona. Sem dependências.
 
 ## SettingsHelper (configurações do componente)
 

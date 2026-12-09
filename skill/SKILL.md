@@ -50,7 +50,7 @@ Você escreve código Joomla usando os helpers do repositório `heuderdev/helper
 | Ler opção do componente | `SettingsHelper::int("chave", $padrao)` · `secret("token")` |
 | Receber webhook (pagamento, ERP) | `WebhookHelper::handle(["provider"=>..., "secret"=>..., "signature_header"=>..., "job"=>...])` |
 | Formatar dinheiro, CPF, telefone, slug | `FormatHelper::money($v)` · `toCents($v)` · `cpfCnpj($v)` · `slug($t)` |
-| Mascarar ou validar CPF/CNPJ (inclusive alfanumérico) | `DocumentoMaskerHelper::mascarar($doc)` · `validar($doc)` · `tipo($doc)` |
+| Validar, mascarar, formatar ou gravar limpo CPF/CNPJ (inclusive alfanumérico) | `DocumentoMaskerHelper::validar($doc)` · `mascarar($doc)` · `formatar($doc)` · `paraBanco($doc)` |
 | Filtrar/agrupar/somar dados já na memória (JSON de API, payload, linhas) | `ArrayHelper::get($d, "a.b", $padrao)` · `pluck` · `groupBy` · `where` · `sortBy` · `sum` · `toTree` |
 | Backup do banco (.sql / .sql.gz, estrutura ou completo) | `BackupDatabaseHelper::full(["gzip" => true])` · `schema()` · `downloadFull()` + `PlatformHelper::close()` |
 | Tela de listagem (paginação, filtros, lote) | `js/vitrine.js`: `<div data-vitrine="url">` + `ApiResponseHelper::paginated()` |
