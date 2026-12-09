@@ -1,4 +1,4 @@
-# Infra: LogHelper, AuditHelper, IncludeHelper, DateHelper, LockHelper, CacheHelper, RateLimitHelper, CryptoHelper, FormatHelper, SettingsHelper, ArrayHelper
+# Infra: LogHelper, AuditHelper, IncludeHelper, DateHelper, LockHelper, CacheHelper, RateLimitHelper, CryptoHelper, FormatHelper, DocumentoMaskerHelper, SettingsHelper, ArrayHelper
 
 ## LogHelper (log técnico em arquivo)
 
@@ -39,7 +39,7 @@ IncludeHelper::load(['OrmTables', 'ApiResponseHelper', 'CsvHelper']);   // ou ca
 IncludeHelper::loadAll();
 IncludeHelper::getDependencies('CsvHelper');
 ```
-Procura os arquivos na mesma pasta do `IncludeHelper.php`. Conhece: LogHelper, DateHelper, InputHelper, ValidationHelper, DbConnectionHelper, DbTransactionHelper, OrmBase, OrmTables, ApiResponseHelper, PermissionHelper, UserHelper, FileHelper, AuditHelper, CsvHelper, SheetToTableHelper, ChunkUploadHelper (classe `ChunkHelper`), ExportHelper, QueueHelper, UploadMaster, HttpHelper, LockHelper, CacheHelper, MailHelper, EmailSendHelper, RateLimitHelper, CryptoHelper, FormatHelper, WebhookHelper, SettingsHelper, ArrayHelper, BackupDatabaseHelper. O autoloader também resolve `CsvHelperException`, `UploadMasterException`, `HttpClient`, `HttpHelperException` e `LockHelperException`. **Não** conhece os arquivos de `fila/`: carregue-os com `require_once`.
+Procura os arquivos na mesma pasta do `IncludeHelper.php`. Conhece: LogHelper, DateHelper, InputHelper, ValidationHelper, DbConnectionHelper, DbTransactionHelper, OrmBase, OrmTables, ApiResponseHelper, PermissionHelper, UserHelper, FileHelper, AuditHelper, CsvHelper, SheetToTableHelper, ChunkUploadHelper (classe `ChunkHelper`), ExportHelper, QueueHelper, UploadMaster, HttpHelper, LockHelper, CacheHelper, MailHelper, EmailSendHelper, RateLimitHelper, CryptoHelper, FormatHelper, WebhookHelper, SettingsHelper, ArrayHelper, BackupDatabaseHelper, DocumentoMaskerHelper. O autoloader também resolve `CsvHelperException`, `UploadMasterException`, `HttpClient`, `HttpHelperException`, `LockHelperException` e `DocumentoMaskerHelperException`. **Não** conhece os arquivos de `fila/`: carregue-os com `require_once`.
 
 ## DateHelper (datas e fuso horário)
 
@@ -118,6 +118,16 @@ FormatHelper::slug('Pão de Açúcar');         // 'pao-de-acucar' · limit($htm
 FormatHelper::number($v, 2); percent(12.5); bytes(1536); name('MARIA DA SILVA'); initials($nome);
 ```
 - Não lança; valor inválido volta como veio (texto) ou ''. Formatar não valida (CPF errado sai formatado): valide com ValidationHelper. Na view, escape a saída.
+
+## DocumentoMaskerHelper (mascarar e validar CPF/CNPJ)
+
+```php
+DocumentoMaskerHelper::mascarar('529.982.247-25');      // '529.***.***-25' · CNPJ: '11.2**.***/****-81' · alfanumérico: '12.A**.***/****-35'
+DocumentoMaskerHelper::mascarar('123');                 // 'CPF-INVÁLIDO' (constantes CPF_INVALIDO / CNPJ_INVALIDO)
+DocumentoMaskerHelper::mascarar($doc, true);            // inválido lança DocumentoMaskerHelperException (InvalidArgumentException)
+DocumentoMaskerHelper::validar($doc); validarCpf($v); validarCnpj($v); tipo($doc) /* 'cpf'|'cnpj'|null */; limpar($doc) /* '12ABC34501DE35' */
+```
+- Só mascara documento válido (Módulo 11). Aceita CNPJ alfanumérico (letras nas 12 primeiras posições), que as regras `cpf`/`cnpj` do ValidationHelper recusam. Grave `limpar()` em coluna `VARCHAR(14)`, nunca numérica. A mensagem da exceção não traz o documento. Sem dependências.
 
 ## SettingsHelper (configurações do componente)
 

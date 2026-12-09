@@ -52,7 +52,8 @@ class IncludeHelper
         'WebhookHelper'       => array('LogHelper', 'ApiResponseHelper', 'CryptoHelper', 'DbConnectionHelper'),
         'SettingsHelper'      => array(),
         'ArrayHelper'         => array(),
-        'BackupDatabaseHelper' => array('PlatformHelper', 'DbConnectionHelper')
+        'BackupDatabaseHelper' => array('PlatformHelper', 'DbConnectionHelper'),
+        'DocumentoMaskerHelper' => array()
     );
 
     /**
@@ -76,7 +77,8 @@ class IncludeHelper
         'UploadMasterException' => 'UploadMaster',
         'HttpClient'            => 'HttpHelper',
         'HttpHelperException'   => 'HttpHelper',
-        'LockHelperException'   => 'LockHelper'
+        'LockHelperException'   => 'LockHelper',
+        'DocumentoMaskerHelperException' => 'DocumentoMaskerHelper'
     );
 
     /**
