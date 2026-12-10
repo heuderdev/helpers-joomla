@@ -129,11 +129,11 @@ DocumentoMaskerHelper::validar($doc); validarCPF($v); validarCNPJ($v); tipo($doc
 DocumentoMaskerHelper::paraBanco('529.982.247-25');     // '52998224725' (válido, sem pontuação; null se inválido) — use para gravar
 DocumentoMaskerHelper::formatar('12ABC34501DE35');      // '12.ABC.345/01DE-35' (completo para exibir) · formatarCpf / formatarCnpj
 DocumentoMaskerHelper::limpar($doc);                    // só tira a pontuação, não valida
-DocumentoMaskerHelper::paraBanco('4235678965', false, null, true); // '04235678965': completa 1-3 zeros à esquerda e valida (último parâmetro de todos os métodos) · setCompletarZeros(true) no processo
+DocumentoMaskerHelper::paraBanco('4235678965', false, null, true); // '04235678965': completa zeros à esquerda (8-10 → CPF, 12-13 → CNPJ; com 11 ou 14 não mexe) e valida (último parâmetro de todos os métodos) · setCompletarZeros(true) no processo
 DocumentoMaskerHelper::mascarar($doc, false, 'Documento inválido');                 // mensagem por chamada (texto ou array('cpf'=>..,'cnpj'=>..))
 DocumentoMaskerHelper::setMensagens(array('cpf' => 'CPF incorreto', 'cnpj' => 'CNPJ incorreto')); // processo todo · resetMensagens()
 ```
-- Só mascara documento válido (Módulo 11). Aceita CNPJ alfanumérico (letras nas 12 primeiras posições), que as regras `cpf`/`cnpj` do ValidationHelper recusam. Zeros à esquerda: desligado por padrão; com `$completarZeros = true` (ou `setCompletarZeros(true)`), só dígitos com 8-10 posições vira CPF de 11 e 11-13 vira CNPJ de 14 (com 11, CPF tem prioridade), e depois valida (se o DV não bater, continua inválido). Use para origem numérica (planilha, BIGINT), não para formulário. Grave `paraBanco()` em coluna `VARCHAR(14)` e busque pelo valor limpo com `=`, nunca numérica. A mensagem da exceção não traz o documento. Nome de método não diferencia maiúsculas: `validarCpf()` também funciona. Sem dependências.
+- Só mascara documento válido (Módulo 11). Aceita CNPJ alfanumérico (letras nas 12 primeiras posições), que as regras `cpf`/`cnpj` do ValidationHelper recusam. Zeros à esquerda: desligado por padrão; com `$completarZeros = true` (ou `setCompletarZeros(true)`), só dígitos com 8-10 posições vira CPF de 11 e 12-13 vira CNPJ de 14; com 11 ou 14 nada é completado; depois valida (se o DV não bater, continua inválido). Use para origem numérica (planilha, BIGINT), não para formulário. Grave `paraBanco()` em coluna `VARCHAR(14)` e busque pelo valor limpo com `=`, nunca numérica. A mensagem da exceção não traz o documento. Nome de método não diferencia maiúsculas: `validarCpf()` também funciona. Sem dependências.
 
 ## SettingsHelper (configurações do componente)
 
