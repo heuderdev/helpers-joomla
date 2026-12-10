@@ -81,7 +81,8 @@ OrmTables::table('#__loja_clientes')-&gt;create(array(
 <div class="tabela"><table><thead><tr><th>Entrada (só dígitos)</th><th>O que faz</th><th>Depois</th></tr></thead><tbody>
 <tr><td>8, 9 ou 10 dígitos</td><td>completa com <code>000</code>, <code>00</code> ou <code>0</code> até 11</td><td>valida como CPF</td></tr>
 <tr><td>12 ou 13 dígitos</td><td>completa com <code>00</code> ou <code>0</code> até 14</td><td>valida como CNPJ</td></tr>
-<tr><td>11 ou 14 dígitos</td><td>nada: já tem o tamanho de CPF ou de CNPJ</td><td>valida como está</td></tr>
+<tr><td>11 dígitos</td><td>valida como CPF, como está; <strong>só se o CPF for inválido</strong>, completa com <code>000</code> até 14</td><td>CPF; senão, CNPJ</td></tr>
+<tr><td>14 dígitos</td><td>nada</td><td>valida como CNPJ, como está</td></tr>
 <tr><td>outro tamanho, ou com letras</td><td>nada</td><td>inválido, como sem a opção</td></tr>
 </tbody></table></div>
 <p>Os zeros não garantem que passe: se os dígitos verificadores não baterem, o retorno continua <code>null</code> (ou <code>CPF-INVÁLIDO</code> / <code>CNPJ-INVÁLIDO</code>). Quando passa, <code>paraBanco()</code> devolve o documento já com os zeros, pronto para gravar.</p>
@@ -89,7 +90,8 @@ OrmTables::table('#__loja_clientes')-&gt;create(array(
 DocumentoMaskerHelper::paraBanco('4235678965', false, null, true);   // '04235678965'
 DocumentoMaskerHelper::formatar('235678996', false, null, true);     // '002.356.789-96'
 DocumentoMaskerHelper::formatar('35678933', false, null, true);      // '000.356.789-33'
-DocumentoMaskerHelper::formatar('12345000165', false, null, true);   // 'CPF-INVÁLIDO': 11 dígitos não são completados
+DocumentoMaskerHelper::formatar('12345000165', false, null, true);   // '00.012.345/0001-65': CPF inválido, reteste como CNPJ
+DocumentoMaskerHelper::formatar('00235678996', false, null, true);   // '002.356.789-96': CPF válido, não vira CNPJ
 DocumentoMaskerHelper::validarCNPJ('360305000104', true);            // true (00.360.305/0001-04)
 DocumentoMaskerHelper::validar('4235678911', true);                  // false: com o zero, o DV não bate
 
@@ -97,7 +99,8 @@ DocumentoMaskerHelper::validar('4235678911', true);                  // false: c
 DocumentoMaskerHelper::setCompletarZeros(true);
 DocumentoMaskerHelper::paraBanco('4235678965');                      // '04235678965'
 DocumentoMaskerHelper::setCompletarZeros(false);                     // volta ao padrão</code></pre></div>
-<div class="nota aviso"><p><strong class="rotulo">Por que vem desligado</strong> Completar zeros pode transformar digitação errada num documento válido que ninguém informou. Por isso o helper só completa quando o tamanho não é o de um documento (11 ou 14) e faltam poucos zeros (até 3 no CPF, até 2 no CNPJ): <code>'191'</code> continua inválido, mesmo que <code>000.000.001-91</code> passe no Módulo 11. Ligue a opção quando a origem for numérica (planilha, coluna <code>BIGINT</code>, integração), não em formulário digitado.</p></div>
+<div class="nota dica"><p><strong class="rotulo">Por que o CPF vem primeiro</strong> Todo CPF válido que começa com <code>00</code> também passa como CNPJ quando recebe <code>000</code> na frente: os pesos do Módulo 11 dos dois só diferem nos dois primeiros dígitos. Por isso, com 11 dígitos, o CPF válido sempre vence, inclusive em <code>validarCNPJ()</code>, que devolve <code>false</code> para <code>00235678996</code>. Com 11 dígitos inválidos nos dois, a mensagem é a de CPF.</p></div>
+<div class="nota aviso"><p><strong class="rotulo">Por que vem desligado</strong> Completar zeros pode transformar digitação errada num documento válido que ninguém informou. Por isso o helper só completa quando faltam poucos zeros (até 3); com 14 dígitos nunca, e com 11 só depois de o CPF falhar: <code>'191'</code> continua inválido, mesmo que <code>000.000.001-91</code> passe no Módulo 11. Ligue a opção quando a origem for numérica (planilha, coluna <code>BIGINT</code>, integração), não em formulário digitado.</p></div>
 <p>Gravando sempre limpo, a busca fica simples: limpe o termo digitado do mesmo jeito (<code>paraBanco()</code> ou <code>limpar()</code>) e compare com <code>=</code>, sem <code>LIKE</code> nem <code>REPLACE</code> no SQL. Uma coluna <code>UNIQUE</code> passa a impedir o mesmo documento com pontuações diferentes.</p>
 <h2 id="exibir" data-titulo="Exibir completo">Exibir completo no front-end</h2>
 <p><code>formatar()</code> devolve o documento inteiro com a máscara oficial. Use quando quem vê pode ver o número todo (o próprio titular, uma tela administrativa com permissão). Nos outros casos, prefira <code>mascarar()</code>.</p>
