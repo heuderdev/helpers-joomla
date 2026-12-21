@@ -746,6 +746,7 @@ SheetToTableHelper::exportRecord(array $registro, bool $comoNull = false): array
 <tr><td><code>on_progress</code></td><td>—</td><td><code>fn (array $p)</code> a cada lote: <code>['lote', 'linhas_lidas', 'com_erro', 'memoria_mb']</code>.</td></tr>
 <tr><td><code>time_limit</code></td><td><code>0</code></td><td>Só <code>import()</code>: <code>set_time_limit()</code> aplicado (0 = sem limite; negativo = não mexe).</td></tr>
 <tr><td><code>ignore_user_abort</code></td><td><code>true</code></td><td>Só <code>import()</code>: continua mesmo se o navegador fechar, para não parar no meio.</td></tr>
+<tr><td><code>charset</code></td><td><code>'utf8mb4'</code></td><td>Só <code>import()</code> no MySQL: põe a sessão nesse charset enquanto grava e devolve o charset e a collation anteriores no final, com sucesso ou erro. <code>false</code> deixa a conexão como está. Veja <a href="#acentos-emojis">acentos e emojis</a>.</td></tr>
 <tr><td><code>mode</code>, <code>replace_where</code>, <code>replace_by</code>, <code>replace_strategy</code>, <code>unique_by</code></td><td></td><td>Só <code>import()</code>: veja <a href="#modos">modos</a>.</td></tr>
 <tr><td><code>on_error</code>, <code>atomic</code>, <code>validate_first</code>, <code>dry_run</code>, <code>max_errors</code>, <code>show_db_errors</code></td><td></td><td>Veja <a href="#erros-linha">erros por linha</a>.</td></tr>
 </tbody></table></div>
@@ -766,9 +767,15 @@ SheetToTableHelper::exportRecord(array $registro, bool $comoNull = false): array
 <tr><td><code>ENUM(...)</code></td><td>valor da lista, sem diferença de maiúsculas</td><td>o valor como está na lista</td><td>fora da lista (a mensagem lista os válidos)</td></tr>
 <tr><td><code>JSON</code>, <code>JSONB</code></td><td>JSON válido</td><td>o texto</td><td>JSON inválido</td></tr>
 <tr><td><code>UUID</code></td><td><code>8-4-4-4-12</code> hexadecimal</td><td>o texto</td><td>outro formato</td></tr>
-<tr><td><code>VARCHAR(n)</code>, <code>CHAR(n)</code>, <code>TEXT</code> e o resto</td><td>texto UTF-8</td><td>o texto</td><td>mais de <code>n</code> caracteres; <code>TINYTEXT</code>/<code>TEXT</code>/<code>MEDIUMTEXT</code> acima do limite em bytes; codificação inválida</td></tr>
+<tr><td><code>VARCHAR(n)</code>, <code>CHAR(n)</code>, <code>TEXT</code> e o resto</td><td>texto UTF-8</td><td>o texto</td><td>mais de <code>n</code> caracteres; <code>TINYTEXT</code>/<code>TEXT</code>/<code>MEDIUMTEXT</code> acima do limite em bytes; codificação inválida; emoji (4 bytes) em coluna ou conexão MySQL que não é <code>utf8mb4</code></td></tr>
 </tbody></table></div>
 <div class="nota"><p><strong>Datas seriais</strong> (<code>46343</code> = 17/11/2026) só são reconhecidas em XLSX, XLS e ODS. Num CSV, <code>45000</code> não é data e dá erro, de propósito. O <code>DECIMAL</code> confere só os dígitos antes da vírgula; casas decimais a mais o banco arredonda.</p></div>
+
+<h3 id="acentos-emojis">Acentos e emojis (<code>charset</code>)</h3>
+<p>O arquivo é convertido para UTF-8 na leitura (veja <a href="#opcoes-arquivo"><code>encoding</code></a>). Na gravação, o <code>import()</code> põe a sessão MySQL em <code>utf8mb4</code> por padrão, sem precisar configurar a conexão: no <code>mysqli</code> pelo <code>set_charset()</code> (para o escape acompanhar), no PDO por <code>SET NAMES</code>. No fim, a sessão volta ao charset e à collation de antes. Se o servidor não aceitar <code>utf8mb4</code>, a importação segue no charset atual e o aviso vai para o log.</p>
+<p>Acentos passam em qualquer charset. Já um emoji ou outro caractere de 4 bytes só cabe se a coluna e a conexão forem <code>utf8mb4</code>. Quando não forem, a linha volta com erro no campo, em vez de o banco recusar o lote inteiro com <em>"Incorrect string value"</em>:</p>
+<div class="codigo"><pre><code data-lang="text">Texto com emoji ou caractere especial (4 bytes) que o banco não aceita: a coluna está em latin1 (precisa ser utf8mb4).</code></pre></div>
+<p>O charset da coluna sai da collation (<code>SHOW FULL COLUMNS</code>), então a conferência da coluna vale também em <code>validate()</code>, <code>preview()</code>, <code>process()</code> e <code>dry_run</code>. A da conexão vale só no <code>import()</code>. Para aceitar emojis numa coluna antiga: <code>ALTER TABLE tabela CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci</code>. No PostgreSQL nada muda: vale a codificação do banco (normalmente <code>UTF8</code>).</p>
 
 <h2 id="regras" data-titulo="Regras de negócio">Regras de negócio: <code>rules</code> e <code>row_rules</code></h2>
 <p>O tipo da coluna impede que <code>31/02/2026</code> entre num <code>DATE</code>, mas não sabe que o status só pode ser <code>PARCIAL</code> ou <code>FINAL</code>, nem que a cooperativa precisa existir. Para isso, passe <code>rules</code> com a mesma sintaxe dos formulários do <a href="validation-helper.html">ValidationHelper</a>. Os erros entram no resumo com a linha e o campo, junto com os de tipo, e seguem o <a href="#erros-linha"><code>on_error</code></a>: com <code>rollback</code> nada é gravado; com <code>skip</code>, a linha fica de fora.</p>
@@ -911,13 +918,15 @@ print_r(SheetToTableHelper::errorLines($res));
 <li><code>serial</code>, <code>bigserial</code>, <code>nextval()</code> e <code>GENERATED ... AS IDENTITY</code> são detectados como automáticos. Coluna preenchida por trigger: informe em <code>auto</code>.</li>
 <li><code>timestamp</code> do PostgreSQL aceita qualquer data comum (o limite 1970–2038 é só do <code>TIMESTAMP</code> do MySQL).</li>
 <li>Cada lote roda num savepoint: um erro do banco não aborta a transação inteira (o "current transaction is aborted" do PostgreSQL).</li>
+<li>A opção <code>charset</code> é ignorada: o driver não troca a codificação do cliente e vale a do banco.</li>
 </ul>
 
 <h2 id="problemas" data-titulo="Erros e soluções">Erros e soluções</h2>
 <div class="tabela"><table><thead><tr><th>Sintoma</th><th>Causa e solução</th></tr></thead><tbody>
 <tr><td>"Faltam as seguintes colunas no arquivo: OBS, SITUACAO" e essas colunas aceitam vazio</td><td>O padrão <code>require = 'all'</code> exige todas. Use <code>'require' =&gt; 'not_null'</code> ou <code>'optional' =&gt; ['OBS', 'SITUACAO']</code>.</td></tr>
 <tr><td>O cabeçalho certo não é encontrado numa planilha com título</td><td>Informe <code>'header_row' =&gt; 3</code> e, se for outra aba, <code>'sheet' =&gt; 'Dados'</code>.</td></tr>
-<tr><td>Acentos trocados (<code>Ã§</code>) no banco</td><td>O CSV não é UTF-8 nem Windows-1252: informe <code>'encoding' =&gt; 'ISO-8859-1'</code> (ou a codificação certa). Confira também se a conexão usa <code>utf8mb4</code>.</td></tr>
+<tr><td>Acentos trocados (<code>Ã§</code>) no banco</td><td>O CSV não é UTF-8 nem Windows-1252: informe <code>'encoding' =&gt; 'ISO-8859-1'</code> (ou a codificação certa). A conexão o <code>import()</code> já põe em <code>utf8mb4</code>; se você passou <code>'charset' =&gt; false</code>, confira a dela.</td></tr>
+<tr><td>"Texto com emoji ou caractere especial (4 bytes) que o banco não aceita" ou "Incorrect string value: '\xF0\x9F...'"</td><td>A coluna (ou a conexão) não é <code>utf8mb4</code>. Converta a tabela com <code>ALTER TABLE ... CONVERT TO CHARACTER SET utf8mb4</code>, ou tire o emoji com <code>transform</code>. Veja <a href="#acentos-emojis">acentos e emojis</a>.</td></tr>
 <tr><td>"Esperado número inteiro, veio decimal: "1.234"" ou <code>1.234</code> gravado como 1,234</td><td>Com só um ponto, o modo <code>auto</code> lê o ponto como decimal. Planilha sempre brasileira: <code>'decimal' =&gt; 'br'</code> (ponto é milhar).</td></tr>
 <tr><td>Datas como <code>11/17/2026</code> recusadas</td><td>Formato americano: <code>'date_format' =&gt; 'm/d/Y'</code>.</td></tr>
 <tr><td>"Formato não suportado: ." no upload</td><td>Passou <code>tmp_name</code> em vez do array do <code>$_FILES</code>: o temporário não tem extensão. Passe o array inteiro ou use <code>'extension' =&gt; 'xlsx'</code>.</td></tr>
