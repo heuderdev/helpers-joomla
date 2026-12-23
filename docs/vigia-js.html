@@ -697,7 +697,9 @@ Vigia.config({ messages: { required: &#x27;Preencha o campo :field.&#x27; } });<
 &lt;small data-error-for=&quot;cidade&quot; class=&quot;text-danger&quot;&gt;&lt;/small&gt;</code></pre></div>
 <p>Erros de itens de lista sem campo próprio (<code>fotos.1</code>, <code>categorias.0</code>, que o PHP devolve ao validar <code>fotos.*</code>) aparecem no campo da lista (<code>fotos[]</code>, <code>categorias[]</code>), sem nenhum tratamento no controller.</p>
 <h3 id="mensagem-geral">Mensagem geral</h3>
-<p>Mensagens de sucesso e erros sem campo aparecem, nesta ordem, em:</p><ol><li><code>[data-vigia-message]</code> dentro do formulário (com <code>alert alert-success</code>, <code>alert alert-danger alert-error</code>, <code>alert-warning</code>, <code>alert-info</code>);</li><li><code>Joomla.renderMessages()</code>, se existir na página (a área de mensagens padrão do Joomla);</li><li>uma caixa criada no topo do formulário.</li></ol><p>Com erros nos campos, a mensagem geral não repete o que já está nos campos. O tipo da mensagem de sucesso segue o <code>status</code> da resposta: <code>ApiResponseHelper::warning()</code> → amarela, <code>info()</code> → azul, o resto → verde.</p>
+<p>Mensagens de sucesso e erros sem campo aparecem, nesta ordem, em:</p><ol><li><code>[data-vigia-message]</code> dentro do formulário (com <code>alert alert-success</code>, <code>alert alert-danger alert-error</code>, <code>alert-warning</code>, <code>alert-info</code>);</li><li><code>Joomla.renderMessages()</code>, se existir na página (a área de mensagens padrão do Joomla);</li><li>uma caixa criada no topo do formulário.</li></ol><p>Com erros nos campos, a mensagem geral não repete o que já está nos campos. A exceção é o campo que ninguém vê: se o erro cai num campo de uma aba fechada ou de uma seção oculta, a mensagem vai também para a mensagem geral, para o envio nunca parecer que "não fez nada". Várias mensagens viram uma lista. Se a mensagem geral está fora da tela e nenhum campo recebeu o foco, a página rola até ela.</p>
+<p>O foco vai para o primeiro campo com erro. Se ele está dentro de uma aba fechada (<code>role="tabpanel"</code> do <a href="tabs-helper.html">TabsHelper</a>, Joomla 4/5 e Bootstrap 5; <code>.tab-pane</code> do Joomla 3) ou de um <code>&lt;details&gt;</code> fechado, o Vigia abre antes de focar. Para sanfonas e componentes próprios, ouça <code>vigia:reveal</code> no campo, abra o que for preciso e chame <code>preventDefault()</code>.</p>
+<p>O tipo da mensagem de sucesso segue o <code>status</code> da resposta: <code>ApiResponseHelper::warning()</code> → amarela, <code>info()</code> → azul, o resto → verde.</p>
 <h3 id="erros-pagina">Erros depois de recarregar a página</h3>
 <p>Em formulários clássicos (envio sem AJAX), o controller guarda os erros e a view os entrega em <code>data-vigia-errors</code>, no mesmo formato <code>{ campo: [mensagens] }</code>:</p>
 <div class="codigo"><pre><code data-lang="php">// controller (task save), antes do redirect
@@ -1182,12 +1184,16 @@ try {
     await Vigia.http.delete(&#x27;index.php?option=com_loja&amp;task=pedido.excluir&amp;id=15&amp;format=json&#x27;);
 } catch (e) {
     e.message;       // mensagem do servidor ou uma padrão em português
+    e.type;          // &#x27;validation&#x27;, &#x27;http&#x27;, &#x27;session&#x27;, &#x27;unexpected&#x27;, &#x27;network&#x27;, &#x27;offline&#x27;, &#x27;timeout&#x27;, &#x27;cancel&#x27;, &#x27;client&#x27;
     e.httpStatus;    // 403, 404, 422, 500... (0 sem conexão)
     e.errors;        // { campo: [mensagens] }
     e.data;          // o data da resposta de erro, se houver
+    e.meta.debug;    // com o JDEBUG ligado: tipo, mensagem, arquivo e linha da exceção no PHP
     e.requestId;
-    e.isValidation;  // 422
-    e.isNetwork; e.isTimeout; e.isCancel;
+    e.isValidation;  // 422, ou 4xx com erros de campo
+    e.isNetwork; e.isOffline; e.isTimeout; e.isCancel;
+    e.isSession;     // token vencido ou redirecionado para o login
+    e.isClient;      // erro de JavaScript (callback, regra própria): detalhes no console
 }</code></pre></div>
 <div class="tabela"><table><thead><tr><th>Chamada</th><th>O que envia</th></tr></thead><tbody>
 <tr><td><code>Vigia.http.get(url, params, opções)</code></td><td>query string: <code>{ ids: [1, 2], f: { a: 1 } }</code> → <code>ids[]=1&amp;ids[]=2&amp;f[a]=1</code></td></tr>
@@ -1196,6 +1202,8 @@ try {
 <tr><td><code>Vigia.http.instance()</code></td><td>a instância do axios (interceptors, defaults)</td></tr>
 <tr><td><code>Vigia.http.token()</code></td><td>o token CSRF encontrado na página</td></tr>
 <tr><td><code>Vigia.http.normalize(respostaDoAxios)</code></td><td>normaliza uma resposta que você obteve por fora</td></tr>
+<tr><td><code>Vigia.http.problem(resposta)</code></td><td><code>VigiaError</code> se uma resposta 2xx não é sucesso (HTML no lugar de JSON, <code>success: false</code>); senão <code>null</code></td></tr>
+<tr><td><code>Vigia.http.toError(erro)</code></td><td>qualquer erro (do axios ou não) vira <code>VigiaError</code></td></tr>
 </tbody></table></div>
 <h3 id="http-objetos">Como um objeto vira corpo da requisição</h3>
 <div class="tabela"><table><thead><tr><th>Valor no JavaScript</th><th>No corpo (multipart)</th><th>No PHP</th></tr></thead><tbody>
@@ -1227,13 +1235,18 @@ $tudo = InputHelper::json();   // o corpo inteiro decodificado</code></pre></div
     onUploadProgress: e =&gt; console.log(Math.round(e.loaded / e.total * 100) + &#x27;%&#x27;),
     headers: { &#x27;X-Origem&#x27;: &#x27;painel&#x27; },
     vigiaToken: false,                   // não manda o token (ex.: rota pública)
-    vigiaRaw: true                       // resolve com a resposta crua do axios, sem normalizar
+    vigiaRaw: true,                      // resolve com a resposta crua do axios, sem normalizar
+    vigiaLog: false                      // não registra a falha desta requisição no console
 });</code></pre></div>
 <div class="nota perigo"><p><strong class="rotulo">APIs de terceiros</strong> O <code>Vigia.http</code> manda o token CSRF do Joomla no cabeçalho para <strong>qualquer</strong> URL, e o <code>X-Requested-With</code> força um preflight CORS que muitas APIs recusam. Para ViaCEP, BrasilAPI, gateways etc., use <code>fetch</code> ou um axios separado. Se precisar do <code>Vigia.http</code>, passe <code>vigiaToken: false</code>.</p></div>
 <p>Mensagens padrão quando a resposta não traz <code>mensagem</code>:</p>
-<div class="tabela"><table><thead><tr><th>Situação</th><th>Mensagem padrão</th></tr></thead><tbody><tr><td>Sem conexão</td><td>Não foi possível conectar ao servidor. Verifique sua conexão.</td></tr><tr><td>Timeout (30 s)</td><td>O servidor demorou para responder. Tente novamente.</td></tr><tr><td>Cancelada</td><td>Requisição cancelada.</td></tr><tr><td>400</td><td>Requisição inválida.</td></tr><tr><td>401</td><td>Sua sessão expirou. Entre novamente.</td></tr><tr><td>403</td><td>Você não possui permissão para esta operação.</td></tr><tr><td>404</td><td>Registro não encontrado.</td></tr><tr><td>405</td><td>Método de requisição não permitido.</td></tr><tr><td>409</td><td>A operação não pode ser concluída devido a um conflito de dados.</td></tr><tr><td>413</td><td>O envio é maior do que o servidor aceita.</td></tr><tr><td>422</td><td>Corrija os campos informados.</td></tr><tr><td>429</td><td>Muitas tentativas. Aguarde alguns instantes e tente novamente.</td></tr><tr><td>500 (e outros 5xx)</td><td>Ocorreu um erro interno ao processar a solicitação.</td></tr><tr><td>503</td><td>Serviço temporariamente indisponível.</td></tr><tr><td>200 sem JSON (ex.: <code>jexit</code>)</td><td>O servidor enviou uma resposta inesperada.</td></tr></tbody></table></div>
-<p>Para trocar as padrões: <code>Vigia.config({ httpMessages: { 401: '...', network: '...', timeout: '...', unexpected: '...' } })</code>.</p>
-<div class="nota aviso"><p>No controller, responda o token inválido com <code>ApiResponseHelper::forbidden(...)</code>, não com <code>jexit()</code>: o <code>jexit</code> devolve texto com HTTP 200, e o Vigia só consegue dizer "resposta inesperada".</p></div>
+<div class="tabela"><table><thead><tr><th>Situação</th><th>Mensagem padrão</th></tr></thead><tbody><tr><td>Sem conexão</td><td>Não foi possível conectar ao servidor. Verifique sua conexão.</td></tr><tr><td>Navegador offline</td><td>Você está sem conexão com a internet. Verifique sua rede e tente novamente.</td></tr><tr><td>Timeout (30 s)</td><td>O servidor demorou para responder. Tente novamente.</td></tr><tr><td>Cancelada</td><td>Requisição cancelada.</td></tr><tr><td>400</td><td>Requisição inválida.</td></tr><tr><td>401</td><td>Sua sessão expirou. Entre novamente.</td></tr><tr><td>403</td><td>Você não possui permissão para esta operação.</td></tr><tr><td>404</td><td>Registro não encontrado.</td></tr><tr><td>405</td><td>Método de requisição não permitido.</td></tr><tr><td>408</td><td>O servidor demorou para responder. Tente novamente.</td></tr><tr><td>409</td><td>A operação não pode ser concluída devido a um conflito de dados.</td></tr><tr><td>410</td><td>Este registro não existe mais.</td></tr><tr><td>413</td><td>O envio é maior do que o servidor aceita.</td></tr><tr><td>419, ou texto do <code>jexit(JINVALID_TOKEN)</code></td><td>A página ficou aberta por muito tempo e o token de segurança expirou. Atualize a página e tente novamente.</td></tr><tr><td>422</td><td>Corrija os campos informados.</td></tr><tr><td>429</td><td>Muitas tentativas. Aguarde alguns instantes e tente novamente.</td></tr><tr><td>Outro 4xx</td><td>a de 400</td></tr><tr><td>500 (e outros 5xx)</td><td>Ocorreu um erro interno ao processar a solicitação.</td></tr><tr><td>502</td><td>O servidor está temporariamente indisponível. Tente novamente em instantes.</td></tr><tr><td>503</td><td>Serviço temporariamente indisponível.</td></tr><tr><td>504</td><td>O servidor demorou para responder. Tente novamente em instantes.</td></tr><tr><td>200 com HTML depois de um redirecionamento (tela de login)</td><td>Sua sessão pode ter expirado. Atualize a página e tente novamente.</td></tr><tr><td>200 sem JSON</td><td>O servidor enviou uma resposta inesperada. Tente novamente em instantes.</td></tr><tr><td>Erro de JavaScript (callback, regra própria, axios ausente)</td><td>Ocorreu um erro inesperado nesta página. Atualize a página e tente novamente.</td></tr></tbody></table></div>
+<p>Em 5xx com <code>request_id</code>, a mensagem ganha "Código do erro: …" para o suporte achar a falha no log (desligue com <code>showRequestId: false</code>). A <code>mensagem</code> de um 5xx só aparece quando vem no envelope do <code>ApiResponseHelper</code>; fora dele (ex.: <code>{ "message": "SQLSTATE..." }</code>) ela pode ser técnica e vai só para o console.</p>
+<p>Para trocar as padrões: <code>Vigia.config({ httpMessages: { 401: '...', 502: '...', network: '...', offline: '...', timeout: '...', unexpected: '...', redirect: '...', token: '...', client: '...', requestId: 'Código do erro: :id.' } })</code>.</p>
+<p>O Vigia também aceita outros formatos de erro além do envelope: <code>{ message }</code> e <code>{ error: { message } }</code>, o <code>JsonResponse</code> do Joomla (<code>messages.error</code>), listas de <code>{ field, message }</code>, o JSON:API (<code>{ errors: [{ title, source: { pointer } }] }</code>) e erros aninhados (<code>{ endereco: { cep: [...] } }</code> → <code>endereco.cep</code>). Se um Notice/Warning do PHP sair antes do JSON (ou o HTML do template depois), o JSON é recuperado e o aviso vai para o console.</p>
+<h3 id="http-console">Detalhes no console</h3>
+<p>Cada falha (menos validação e cancelamento) gera uma linha <code>[Vigia] Falha na requisição (tipo)</code> no console com a requisição, o status, o <code>request_id</code>, o <code>meta.debug</code> do PHP (JDEBUG ligado) e um trecho da resposta quando ela não é JSON (ex.: o <em>Fatal error</em> do PHP). Erros nos seus callbacks (<code>onSuccess</code>, <code>on('error')</code>...) e nas suas regras aparecem como <code>[Vigia] Erro no callback ...</code>: eles não se disfarçam mais de "sem conexão". Desligue tudo com <code>Vigia.config({ log: false })</code> ou uma requisição com <code>vigiaLog: false</code>.</p>
+<div class="nota aviso"><p>No controller, prefira responder o token inválido com <code>ApiResponseHelper::forbidden(...)</code> a <code>jexit()</code>: o Vigia reconhece o texto do <code>JINVALID_TOKEN</code>, mas um JSON de verdade dá controle total da mensagem.</p></div>
 <div class="codigo"><pre><code data-lang="js">// Interceptor global: sessão expirada leva ao login
 Vigia.http.instance().interceptors.response.use(null, function (erro) {
     if (erro.httpStatus === 401) {
@@ -1311,6 +1324,7 @@ form.addEventListener(&#x27;vigia:before&#x27;, e =&gt; { /* e.preventDefault() 
 form.addEventListener(&#x27;vigia:success&#x27;, e =&gt; console.log(e.detail.data));            // resposta de sucesso
 form.addEventListener(&#x27;vigia:error&#x27;, e =&gt; console.log(e.detail.error));             // VigiaError (e.detail.errors)
 form.addEventListener(&#x27;vigia:complete&#x27;, e =&gt; console.log(e.detail.response));       // sempre, no fim
+form.addEventListener(&#x27;vigia:reveal&#x27;, e =&gt; { /* abra a sanfona de e.target; e.preventDefault() */ });   // campo com erro escondido
 
 // Ou pela instância (mesmos nomes, sem o prefixo)
 Vigia.form(form).on(&#x27;success&#x27;, function (detalhe, vigia) { /* ... */ });</code></pre></div>
@@ -1319,6 +1333,7 @@ Vigia.form(form).on(&#x27;success&#x27;, function (detalhe, vigia) { /* ... */ }
 <div class="codigo"><pre><code data-lang="js">const vigia = Vigia.form(&#x27;#cadastro&#x27;, { /* opções */ });   // a mesma instância do data-vigia
 
 await vigia.validate();          // { valid, errors, first_error } e mostra os erros (na ordem dos campos)
+await vigia.validate({ focus: true });   // idem, focando o primeiro (abre a aba dele)
 await vigia.validateField(&#x27;email&#x27;);
 await vigia.validateField(&#x27;itens.2.quantidade&#x27;);
 await vigia.submit();            // valida e envia; resolve com a resposta (nunca rejeita)
@@ -1413,11 +1428,13 @@ vigia.destroy();                 // remove os ouvintes (antes de remover o formu
 <h2 id="config" data-titulo="Configuração global">Configuração global</h2>
 <div class="codigo"><pre><code data-lang="js">Vigia.config({
     token: &#x27;&#x27;,                    // vazio: descobre sozinho (Joomla.getOptions(&#x27;csrf.token&#x27;), campo do form.token, &lt;meta name=&quot;csrf-token&quot;&gt;)
-    timeout: 30000,               // vale para a instância do axios: configure antes da primeira requisição
+    timeout: 30000,               // também atualiza a instância do axios já criada
     validateOn: &#x27;blur&#x27;,
     focusInvalid: true,
     firstErrorOnly: true,         // false mostra todas as mensagens do campo
     notify: &#x27;auto&#x27;,
+    showRequestId: true,          // acrescenta &quot;Código do erro: &lt;request_id&gt;&quot; às mensagens 5xx
+    log: true,                    // detalhes de cada falha no console
     autoInit: true,               // false (logo depois de carregar o vigia.js): chame Vigia.init() você mesmo
     classes: {
         invalid: &#x27;is-invalid invalid vigia-invalid&#x27;,
@@ -1481,7 +1498,10 @@ Vigia.rules.has(&#x27;requried&#x27;);  // false: erro de digitação numa regra
 <div class="tabela"><table><thead><tr><th>Sintoma</th><th>Causa e solução</th></tr></thead><tbody>
 <tr><td><code>Vigia.js precisa do axios</code></td><td>O axios não foi carregado antes do Vigia (ou não carregou). Inclua o script do axios antes.</td></tr>
 <tr><td>Envio bloqueado com "O campo X é obrigatório" na mensagem geral, sem campo X na tela</td><td>Há uma regra (geralmente vinda do PHP pelo <code>clientConfig()</code>) para um campo que não está no formulário. Remova a chave das regras enviadas ao navegador.</td></tr>
-<tr><td>"O servidor enviou uma resposta inesperada."</td><td>O controller respondeu HTML ou texto (ex.: <code>jexit()</code>, aviso do PHP antes do JSON). Responda sempre com o <code>ApiResponseHelper</code> e confira se a URL leva <code>format=json</code> quando o componente exige.</td></tr>
+<tr><td>"O servidor enviou uma resposta inesperada."</td><td>O controller respondeu HTML ou texto sem JSON nenhum. O console mostra um trecho da resposta. Responda sempre com o <code>ApiResponseHelper</code> e confira se a URL leva <code>format=json</code> quando o componente exige.</td></tr>
+<tr><td>"Sua sessão pode ter expirado."</td><td>O servidor redirecionou (tela de login, <code>checkToken()</code> do Joomla 4 que redireciona) e o navegador recebeu HTML. Confira a sessão e o token; no controller, responda com o <code>ApiResponseHelper</code> em vez de redirecionar.</td></tr>
+<tr><td>"Ocorreu um erro inesperado nesta página."</td><td>Erro de JavaScript: um callback seu (<code>onBefore</code>, <code>onSuccess</code>...), uma regra própria ou o axios ausente. O console mostra o erro com a pilha.</td></tr>
+<tr><td>Aviso "tinha texto fora do JSON" no console</td><td>Um Notice/Warning/Deprecated do PHP saiu antes do JSON (ou o HTML do template depois). O envio funcionou, mas corrija no servidor: <code>display_errors</code> desligado em produção e <code>$app-&gt;close()</code> depois de responder.</td></tr>
 <tr><td>403 em todo envio</td><td>Token: falta <code>JHtml::_('form.token')</code> no formulário (Joomla 3) ou a sessão expirou. Com <code>json: true</code>, o <code>JSession::checkToken()</code> do Joomla 3 não lê o corpo JSON: use o envio padrão (multipart).</td></tr>
 <tr><td>403 "sessão expirou" só com arquivos grandes</td><td>O envio passou do <code>post_max_size</code> e o PHP descartou tudo, inclusive o token. Veja <a href="#grandes-post-max">Arquivos grandes</a>.</td></tr>
 <tr><td>"O servidor demorou para responder" em uploads</td><td>Timeout de 30 s. Use <code>request: { timeout: 0 }</code> no formulário.</td></tr>

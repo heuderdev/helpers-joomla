@@ -1,5 +1,5 @@
 /*!
- * Vigia.js 1.0.0
+ * Vigia.js 1.1.0
  * Validação, máscaras e requisições para componentes Joomla.
  * Fala a mesma língua do ValidationHelper e do ApiResponseHelper
  * (https://github.com/heuderdev/helpers-joomla).
@@ -17,7 +17,7 @@
     'use strict';
 
     var document = window.document;
-    var VERSION = '1.0.0';
+    var VERSION = '1.1.0';
 
     // ------------------------------------------------------------------
     // Configuração
@@ -37,6 +37,12 @@
         // Onde mostrar a mensagem geral quando o formulário não tem
         // [data-vigia-message]: 'auto' usa Joomla.renderMessages se existir.
         notify: 'auto',
+        // Acrescenta o request_id do servidor às mensagens de erro 5xx, para o
+        // suporte achar a falha no log ("Código do erro: ...").
+        showRequestId: true,
+        // Detalhes técnicos de cada falha no console (URL, status, request_id,
+        // debug do PHP, trecho da resposta). false desliga.
+        log: true,
         autoInit: true,
         classes: {
             invalid: 'is-invalid invalid vigia-invalid',
@@ -124,19 +130,32 @@
 
     var HTTP_MESSAGES = {
         network: 'Não foi possível conectar ao servidor. Verifique sua conexão.',
+        offline: 'Você está sem conexão com a internet. Verifique sua rede e tente novamente.',
         timeout: 'O servidor demorou para responder. Tente novamente.',
-        unexpected: 'O servidor enviou uma resposta inesperada.',
+        unexpected: 'O servidor enviou uma resposta inesperada. Tente novamente em instantes.',
+        // Resposta HTML depois de um redirecionamento (tela de login, token vencido).
+        redirect: 'Sua sessão pode ter expirado. Atualize a página e tente novamente.',
+        token: 'A página ficou aberta por muito tempo e o token de segurança expirou. Atualize a página e tente novamente.',
+        // Erro de JavaScript (callback, regra própria, axios ausente): detalhes no console.
+        client: 'Ocorreu um erro inesperado nesta página. Atualize a página e tente novamente.',
+        canceled: 'Requisição cancelada.',
+        requestId: 'Código do erro: :id.',
         400: 'Requisição inválida.',
         401: 'Sua sessão expirou. Entre novamente.',
         403: 'Você não possui permissão para esta operação.',
         404: 'Registro não encontrado.',
         405: 'Método de requisição não permitido.',
+        408: 'O servidor demorou para responder. Tente novamente.',
         409: 'A operação não pode ser concluída devido a um conflito de dados.',
+        410: 'Este registro não existe mais.',
         413: 'O envio é maior do que o servidor aceita.',
+        419: 'A página ficou aberta por muito tempo e o token de segurança expirou. Atualize a página e tente novamente.',
         422: 'Corrija os campos informados.',
         429: 'Muitas tentativas. Aguarde alguns instantes e tente novamente.',
         500: 'Ocorreu um erro interno ao processar a solicitação.',
-        503: 'Serviço temporariamente indisponível.'
+        502: 'O servidor está temporariamente indisponível. Tente novamente em instantes.',
+        503: 'Serviço temporariamente indisponível.',
+        504: 'O servidor demorou para responder. Tente novamente em instantes.'
     };
 
     // Regras avaliadas mesmo com o campo vazio (as outras só valem com valor).
@@ -260,6 +279,54 @@
     function warn() {
         if (window.console && window.console.warn) {
             window.console.warn.apply(window.console, ['[Vigia]'].concat([].slice.call(arguments)));
+        }
+    }
+
+    function logError() {
+        if (config.log !== false && window.console && window.console.error) {
+            window.console.error.apply(window.console, ['[Vigia]'].concat([].slice.call(arguments)));
+        }
+    }
+
+    // Texto de uma resposta não JSON, sem tags, curto o bastante para o console.
+    function snippet(text, size) {
+        var plain = str(text)
+            .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/&nbsp;/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+        size = size || 300;
+
+        return plain.length > size ? plain.slice(0, size) + '…' : plain;
+    }
+
+    function isVisible(el) {
+        if (!el || !el.getClientRects) {
+            return true;
+        }
+
+        if (!el.getClientRects().length) {
+            return false;
+        }
+
+        return !window.getComputedStyle || window.getComputedStyle(el).visibility !== 'hidden';
+    }
+
+    function isInViewport(el) {
+        if (!el.getBoundingClientRect || !window.innerHeight) {
+            return true;
+        }
+
+        var rect = el.getBoundingClientRect();
+
+        return rect.top >= 0 && rect.bottom <= window.innerHeight;
+    }
+
+    function scrollIntoViewIfNeeded(el) {
+        if (el && el.scrollIntoView && !isInViewport(el)) {
+            el.scrollIntoView({ block: 'center', behavior: 'smooth' });
         }
     }
 
@@ -969,7 +1036,7 @@
             return http.post(p[0], payload).then(function (res) {
                 return res.success !== false ? true : (firstMessage(res.errors) || res.message || false);
             }, function (error) {
-                if (error.httpStatus === 422) {
+                if (error.isValidation) {
                     return firstMessage(error.errors) || error.message || false;
                 }
 
@@ -1294,17 +1361,25 @@
         var context = { data: data, field: field, options: options };
         var result;
 
-        if (rule.fn) {
-            result = rule.fn(value, data, field);
-        } else if (SERVER_ONLY_RULES.indexOf(rule.name) !== -1) {
+        if (SERVER_ONLY_RULES.indexOf(rule.name) !== -1 && !rule.fn) {
             return Promise.resolve(null);
-        } else if ((Array.isArray(value) || isObject(value)) && SCALAR_RULES.indexOf(rule.name) !== -1) {
-            result = false;
-        } else if (own(RULES, rule.name)) {
-            result = RULES[rule.name](value, rule.params, context);
-        } else {
-            // Regra desconhecida passa, como no ValidationHelper.
-            result = true;
+        }
+
+        // Regra que lança erro (bug numa regra própria) não pode derrubar a
+        // validação inteira: vira mensagem no campo e o erro vai ao console.
+        try {
+            if (rule.fn) {
+                result = rule.fn(value, data, field);
+            } else if ((Array.isArray(value) || isObject(value)) && SCALAR_RULES.indexOf(rule.name) !== -1) {
+                result = false;
+            } else if (own(RULES, rule.name)) {
+                result = RULES[rule.name](value, rule.params, context);
+            } else {
+                // Regra desconhecida passa, como no ValidationHelper.
+                result = true;
+            }
+        } catch (e) {
+            result = Promise.reject(e);
         }
 
         return Promise.resolve(result).then(function (outcome) {
@@ -1320,7 +1395,7 @@
 
             return messageFor(field, rule.name, replacements(rule.name, rule.params, data, options), options);
         }, function (error) {
-            warn('Falha na regra ' + rule.name + ':', error);
+            logError('Falha na regra "' + rule.name + '" do campo "' + field + '":', error);
             return messageFor(field, rule.name, {}, options);
         });
     }
@@ -1885,17 +1960,226 @@
         return data;
     }
 
+    /*
+     * JSON no meio de texto: um Notice/Warning do PHP antes do JSON, ou o
+     * HTML do template depois dele (faltou fechar a aplicação). Devolve o
+     * objeto encontrado ou undefined.
+     */
+    function extractJson(text) {
+        var re = /\{\s*"(?:success|mensagem|message|errors|data|status)"\s*:/g;
+        var match;
+
+        while ((match = re.exec(text)) !== null) {
+            var end = matchingBrace(text, match.index);
+
+            if (end === -1) {
+                continue;
+            }
+
+            try {
+                return JSON.parse(text.slice(match.index, end + 1));
+            } catch (e) {
+                // Tenta o próximo candidato.
+            }
+        }
+
+        return undefined;
+    }
+
+    function matchingBrace(text, start) {
+        var depth = 0;
+        var inString = false;
+
+        for (var i = start; i < text.length; i++) {
+            var c = text.charAt(i);
+
+            if (inString) {
+                if (c === '\\') {
+                    i++;
+                } else if (c === '"') {
+                    inString = false;
+                }
+            } else if (c === '"') {
+                inString = true;
+            } else if (c === '{') {
+                depth++;
+            } else if (c === '}' && --depth === 0) {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    // Texto curto (sem HTML) falando de token: o jexit(JINVALID_TOKEN) do Joomla.
+    function looksLikeTokenError(text) {
+        return typeof text === 'string' && text.length < 3000
+            && !/<(html|body|div|table)\b/i.test(text) && /token/i.test(text);
+    }
+
+    // A mensagem de um item de erro: 'texto' ou { message | title | detail ... }.
+    function errorText(item) {
+        if (typeof item === 'string') {
+            return item.trim();
+        }
+
+        if (typeof item === 'number') {
+            return String(item);
+        }
+
+        if (isObject(item)) {
+            var keys = ['mensagem', 'message', 'msg', 'detail', 'title', 'error'];
+
+            for (var i = 0; i < keys.length; i++) {
+                var text = errorText(item[keys[i]]);
+
+                if (text) {
+                    return text;
+                }
+            }
+        }
+
+        return '';
+    }
+
+    // O campo de um item de erro: { field }, { campo }, { path: ['a', 0] }, JSON:API { source: { pointer } }.
+    function errorField(item) {
+        var field = item.field || item.campo || item.path || item.param || item.key || '';
+
+        if (!field && isObject(item.source)) {
+            field = item.source.pointer || item.source.parameter || '';
+        }
+
+        field = Array.isArray(field) ? field.join('.') : str(field);
+
+        return field.replace(/^\/?data\/attributes\//, '').replace(/^\//, '').replace(/\//g, '.');
+    }
+
+    function joinKey(prefix, key) {
+        return prefix === '' ? str(key) : key === '' ? prefix : prefix + '.' + key;
+    }
+
+    /*
+     * Qualquer formato de erros -> { campo: [mensagens] }. Aceita o do
+     * ApiResponseHelper ({ campo: [...] }), texto, lista de textos, lista de
+     * objetos ({ field, message } ou JSON:API) e objetos aninhados
+     * ({ endereco: { cep: [...] } } -> 'endereco.cep'). Sem campo: '_general'.
+     */
+    function normalizeErrors(errors) {
+        var normalized = {};
+
+        var add = function (field, message) {
+            if (message) {
+                field = field || '_general';
+                (normalized[field] = normalized[field] || []).push(message);
+            }
+        };
+
+        var walk = function (value, field) {
+            if (value === null || value === undefined || value === false || value === '') {
+                return;
+            }
+
+            if (Array.isArray(value)) {
+                value.forEach(function (item, index) {
+                    if (isObject(item)) {
+                        var text = errorText(item);
+
+                        if (text) {
+                            add(joinKey(field, errorField(item)), text);
+                        } else {
+                            walk(item, joinKey(field, String(index)));
+                        }
+                    } else if (Array.isArray(item)) {
+                        walk(item, joinKey(field, String(index)));
+                    } else {
+                        add(field, errorText(item));
+                    }
+                });
+
+                return;
+            }
+
+            if (isObject(value)) {
+                var message = field ? errorText(value) : '';
+
+                if (message) {
+                    add(field, message);
+                    return;
+                }
+
+                Object.keys(value).forEach(function (key) {
+                    walk(value[key], joinKey(field, key));
+                });
+
+                return;
+            }
+
+            add(field, errorText(value));
+        };
+
+        walk(errors, '');
+
+        return normalized;
+    }
+
+    // Mensagem que o servidor mandou fora do envelope ({ message }, { error: { message } }).
+    function looseMessage(body) {
+        if (!isObject(body)) {
+            return '';
+        }
+
+        return errorText(body) || errorText(body.error);
+    }
+
+    // JsonResponse do Joomla: { success, message, messages: { error: [...] } }.
+    function joomlaMessages(messages) {
+        if (!isObject(messages)) {
+            return '';
+        }
+
+        var types = ['error', 'warning', 'notice', 'message'];
+
+        for (var i = 0; i < types.length; i++) {
+            var list = messages[types[i]];
+            var first = Array.isArray(list) ? list[0] : list;
+
+            if (errorText(first)) {
+                return errorText(first);
+            }
+        }
+
+        return '';
+    }
+
     // Envelope do ApiResponseHelper -> objeto do Vigia.
     function normalizeResponse(response) {
         var body = response ? response.data : null;
         var headers = response && response.headers ? response.headers : {};
         var requestId = typeof headers.get === 'function' ? headers.get('x-request-id') : headers['x-request-id'];
+        var polluted = false;
 
-        if (typeof body === 'string' && /^\s*[{[]/.test(body)) {
-            try {
-                body = JSON.parse(body);
-            } catch (e) {
-                // Continua como texto.
+        if (typeof body === 'string' && body.trim() !== '') {
+            var text = body;
+
+            if (/^\s*[{[]/.test(text)) {
+                try {
+                    body = JSON.parse(text);
+                } catch (e) {
+                    // Continua como texto.
+                }
+            }
+
+            if (typeof body === 'string') {
+                var found = extractJson(text);
+
+                if (found !== undefined) {
+                    body = found;
+                    polluted = true;
+
+                    warn('A resposta de ' + requestUrlOf(response) + ' tinha texto fora do JSON '
+                        + '(Notice/Warning do PHP ou HTML do template). Corrija no servidor. Trecho:', snippet(text));
+                }
             }
         }
 
@@ -1906,70 +2190,194 @@
             return {
                 success: httpStatus >= 200 && httpStatus < 300,
                 status: '',
-                message: '',
+                // Erros fora do envelope ainda podem trazer { message } útil.
+                message: httpStatus >= 400 ? looseMessage(body) : '',
                 data: body,
                 errors: {},
                 meta: {},
                 requestId: requestId || null,
                 httpStatus: httpStatus,
                 json: isObject(body) || Array.isArray(body) || httpStatus === 204,
+                envelope: false,
+                polluted: polluted,
                 raw: response
             };
         }
 
+        var message = str(own(body, 'mensagem') ? body.mensagem : body.message);
+
         return {
             success: own(body, 'success') ? !!body.success : httpStatus >= 200 && httpStatus < 300,
             status: str(body.status),
-            message: str(own(body, 'mensagem') ? body.mensagem : body.message),
+            message: message || joomlaMessages(body.messages),
             data: own(body, 'data') ? body.data : null,
             errors: normalizeErrors(body.errors),
             meta: isObject(body.meta) ? body.meta : {},
             requestId: body.request_id || requestId || null,
             httpStatus: httpStatus,
             json: true,
+            envelope: true,
+            polluted: polluted,
             raw: response
         };
     }
 
-    function normalizeErrors(errors) {
-        if (!errors) {
-            return {};
-        }
+    function requestUrlOf(response) {
+        var cfg = response && response.config ? response.config : {};
 
-        if (typeof errors === 'string') {
-            return { _general: [errors] };
-        }
-
-        if (Array.isArray(errors)) {
-            return errors.length ? { _general: errors.map(String) } : {};
-        }
-
-        var normalized = {};
-
-        Object.keys(errors).forEach(function (field) {
-            var list = errors[field];
-
-            normalized[field] = Array.isArray(list) ? list.map(String) : [String(list)];
-        });
-
-        return normalized;
+        return str(cfg.url) || 'o servidor';
     }
 
+    /*
+     * Mensagem de uma chave: a do config.httpMessages, depois a padrão.
+     * Status sem mensagem própria cai na da família (4xx -> 400, 5xx -> 500).
+     */
     function httpMessage(key) {
-        if (own(config.httpMessages, key)) {
-            return config.httpMessages[key];
+        var keys = [key];
+
+        if (typeof key === 'number') {
+            keys.push(key >= 500 ? 500 : 400);
         }
 
-        return own(HTTP_MESSAGES, key) ? HTTP_MESSAGES[key] : HTTP_MESSAGES[500];
+        for (var i = 0; i < keys.length; i++) {
+            if (own(config.httpMessages, keys[i])) {
+                return config.httpMessages[keys[i]];
+            }
+
+            if (own(HTTP_MESSAGES, keys[i])) {
+                return HTTP_MESSAGES[keys[i]];
+            }
+        }
+
+        return HTTP_MESSAGES[500];
     }
 
+    function hasFieldErrors(errors) {
+        return Object.keys(errors || {}).some(function (key) {
+            return key.charAt(0) !== '_';
+        });
+    }
+
+    /*
+     * type: 'validation' (422 ou erros de campo), 'http' (outro 4xx/5xx ou
+     * success: false), 'session' (token vencido, redirecionado ao login),
+     * 'unexpected' (2xx que não é JSON), 'network', 'offline', 'timeout',
+     * 'cancel' ou 'client' (erro de JavaScript na página).
+     */
     function VigiaError(message, details) {
         var error = new Error(message);
 
         error.name = 'VigiaError';
-        extend(error, details);
+
+        extend(error, {
+            type: 'http',
+            httpStatus: 0,
+            status: '',
+            errors: {},
+            data: null,
+            meta: {},
+            requestId: null,
+            response: null,
+            isValidation: false,
+            isNetwork: false,
+            isOffline: false,
+            isTimeout: false,
+            isCancel: false,
+            isSession: false,
+            isClient: false,
+            original: null
+        }, details);
 
         return error;
+    }
+
+    function withRequestId(message, httpStatus, requestId) {
+        if (httpStatus >= 500 && requestId && config.showRequestId) {
+            return message + ' ' + httpMessage('requestId').split(':id').join(requestId);
+        }
+
+        return message;
+    }
+
+    // Erro a partir de uma resposta (2xx com success: false, 4xx, 5xx).
+    function responseError(response, fallback) {
+        var httpStatus = response.httpStatus;
+        var text = typeof response.data === 'string' ? response.data : '';
+        var session = httpStatus === 419 || (!response.json && looksLikeTokenError(text));
+        var validation = !session && (httpStatus === 422 || (httpStatus < 500 && hasFieldErrors(response.errors)));
+        var message;
+
+        if (session) {
+            message = httpMessage('token');
+        } else if (response.message && (response.envelope || httpStatus < 500)) {
+            // Fora do envelope, a mensagem de um 5xx pode ser técnica (SQL, caminho): fica no console.
+            message = response.message;
+        } else {
+            message = fallback || httpMessage(httpStatus);
+        }
+
+        return VigiaError(withRequestId(message, httpStatus, response.requestId), {
+            type: session ? 'session' : validation ? 'validation' : 'http',
+            httpStatus: httpStatus,
+            status: response.status,
+            errors: response.errors,
+            data: response.data,
+            meta: response.meta,
+            requestId: response.requestId,
+            response: response,
+            isValidation: validation,
+            isSession: session
+        });
+    }
+
+    // O axios seguiu um redirecionamento (tela de login, checkToken do Joomla 4)?
+    function wasRedirected(response, url) {
+        var request = response && response.raw ? response.raw.request : null;
+        var finalUrl = request && typeof request.responseURL === 'string' ? request.responseURL : '';
+
+        if (!finalUrl || !url) {
+            return false;
+        }
+
+        try {
+            var asked = new window.URL(url, window.location.href).href.replace(/#.*$/, '');
+
+            return finalUrl.replace(/#.*$/, '').indexOf(asked) !== 0;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    /*
+     * Resposta 2xx que não serve como resposta de sucesso: HTML no lugar de
+     * JSON ou envelope com success: false. Devolve o VigiaError ou null.
+     */
+    function responseProblem(response, url) {
+        if (!response.json) {
+            var text = typeof response.data === 'string' ? response.data : '';
+            var token = looksLikeTokenError(text);
+            var redirected = !token && wasRedirected(response, url);
+
+            return VigiaError(httpMessage(token ? 'token' : redirected ? 'redirect' : 'unexpected'), {
+                type: token || redirected ? 'session' : 'unexpected',
+                httpStatus: response.httpStatus,
+                data: response.data,
+                requestId: response.requestId,
+                response: response,
+                isSession: token || redirected
+            });
+        }
+
+        if (response.success === false) {
+            return responseError(response, httpMessage(400));
+        }
+
+        return null;
+    }
+
+    function isRequestFailure(error) {
+        return !!error && (error.isAxiosError === true || !!error.response || !!error.request || !!error.config
+            || /^(ECONNABORTED|ETIMEDOUT|ERR_[A-Z_]+)$/.test(str(error.code)));
     }
 
     function toVigiaError(error) {
@@ -1978,31 +2386,87 @@
         }
 
         var axios = window.axios;
-        var isCancel = !!(axios && axios.isCancel && axios.isCancel(error)) || (error && error.name === 'CanceledError');
-        var response = error && error.response ? normalizeResponse(error.response) : null;
-        var isTimeout = !!error && (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT');
-        var httpStatus = response ? response.httpStatus : 0;
-        var message = response && response.message
-            ? response.message
-            : isCancel ? 'Requisição cancelada.'
-            : isTimeout ? httpMessage('timeout')
-            : !response ? httpMessage('network')
-            : httpMessage(httpStatus >= 500 && !own(HTTP_MESSAGES, httpStatus) ? 500 : httpStatus);
+        var isCancel = !!(axios && axios.isCancel && axios.isCancel(error))
+            || (!!error && (error.name === 'CanceledError' || error.name === 'AbortError' || error.code === 'ERR_CANCELED'));
 
-        return VigiaError(message, {
-            httpStatus: httpStatus,
-            status: response ? response.status : '',
-            errors: response ? response.errors : {},
-            data: response ? response.data : null,
-            meta: response ? response.meta : {},
-            requestId: response ? response.requestId : null,
-            response: response,
-            isValidation: httpStatus === 422,
-            isNetwork: !response && !isCancel && !isTimeout,
+        if (isCancel) {
+            return VigiaError(httpMessage('canceled'), { type: 'cancel', isCancel: true, original: error });
+        }
+
+        // Não veio do axios: é erro de JavaScript (callback, regra, axios
+        // ausente). Antes virava "sem conexão", o que mandava procurar o
+        // problema no lugar errado.
+        if (!isRequestFailure(error)) {
+            var clientError = VigiaError(httpMessage('client'), { type: 'client', isClient: true, original: error });
+
+            logError('Erro de JavaScript tratado pelo Vigia:', error);
+            clientError.__vigiaLogged = true;
+
+            return clientError;
+        }
+
+        if (error.response) {
+            var failure = responseError(normalizeResponse(error.response));
+
+            failure.original = error;
+
+            return failure;
+        }
+
+        var isTimeout = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT';
+        var offline = !isTimeout && !!window.navigator && window.navigator.onLine === false;
+
+        return VigiaError(httpMessage(isTimeout ? 'timeout' : offline ? 'offline' : 'network'), {
+            type: isTimeout ? 'timeout' : offline ? 'offline' : 'network',
+            isNetwork: !isTimeout,
+            isOffline: offline,
             isTimeout: isTimeout,
-            isCancel: isCancel,
             original: error
         });
+    }
+
+    // Uma linha no console por falha, com o que o desenvolvedor precisa para achar a causa.
+    function reportError(error, request) {
+        if (config.log === false || !error || error.__vigiaLogged || error.isCancel || error.isValidation) {
+            return;
+        }
+
+        error.__vigiaLogged = true;
+
+        var details = { tipo: error.type, mensagem: error.message };
+        var response = error.response;
+
+        if (request) {
+            details.requisicao = str(request.method || 'get').toUpperCase() + ' ' + str(request.url);
+        }
+
+        if (error.httpStatus) {
+            details.httpStatus = error.httpStatus;
+        }
+
+        if (error.requestId) {
+            details.requestId = error.requestId;
+        }
+
+        if (error.meta && error.meta.debug) {
+            details.debug = error.meta.debug;
+        }
+
+        if (Object.keys(error.errors || {}).length) {
+            details.erros = error.errors;
+        }
+
+        if (response && typeof response.data === 'string' && response.data.trim() !== '') {
+            details.resposta = snippet(response.data);
+        } else if (response && response.message && !response.envelope && error.httpStatus >= 500) {
+            details.resposta = response.message;
+        }
+
+        if (error.original && error.original.code) {
+            details.codigo = error.original.code;
+        }
+
+        logError('Falha na requisição (' + error.type + '):', details);
     }
 
     function getAxios() {
@@ -2045,42 +2509,60 @@
         axiosInstance.interceptors.response.use(function (response) {
             return response.config && response.config.vigiaRaw ? response : normalizeResponse(response);
         }, function (error) {
-            return Promise.reject(toVigiaError(error));
+            var vigiaError = toVigiaError(error);
+            var cfg = error && error.config ? error.config : null;
+
+            if (!cfg || cfg.vigiaLog !== false) {
+                reportError(vigiaError, cfg);
+            }
+
+            return Promise.reject(vigiaError);
         });
 
         return axiosInstance;
+    }
+
+    // Sem axios carregado, rejeita com um VigiaError em vez de lançar no meio do código de quem chamou.
+    function request(options) {
+        try {
+            return getAxios().request(options);
+        } catch (e) {
+            return Promise.reject(toVigiaError(e));
+        }
     }
 
     /*
      * Vigia.http.post(url, dados, opções) -> Promise da resposta
      * normalizada { success, status, message, data, errors, meta,
      * requestId, httpStatus }. HTTP 4xx/5xx rejeita com um VigiaError
-     * (message, httpStatus, errors, isValidation...).
+     * (message, type, httpStatus, errors, isValidation...).
      * Opções extras: json: true (envia JSON), vigiaToken: false,
-     * vigiaRaw: true (resposta crua do axios).
+     * vigiaRaw: true (resposta crua do axios), vigiaLog: false (não
+     * registra a falha no console).
      */
     var http = {
-        request: function (options) {
-            return getAxios().request(options);
-        },
+        request: request,
         get: function (url, params, options) {
-            return getAxios().request(extend({ url: url, method: 'get', params: params }, options));
+            return request(extend({ url: url, method: 'get', params: params }, options));
         },
         delete: function (url, data, options) {
-            return getAxios().request(extend({ url: url, method: 'delete', data: data }, options));
+            return request(extend({ url: url, method: 'delete', data: data }, options));
         },
         post: function (url, data, options) {
-            return getAxios().request(extend({ url: url, method: 'post', data: data }, options));
+            return request(extend({ url: url, method: 'post', data: data }, options));
         },
         put: function (url, data, options) {
-            return getAxios().request(extend({ url: url, method: 'put', data: data }, options));
+            return request(extend({ url: url, method: 'put', data: data }, options));
         },
         patch: function (url, data, options) {
-            return getAxios().request(extend({ url: url, method: 'patch', data: data }, options));
+            return request(extend({ url: url, method: 'patch', data: data }, options));
         },
         instance: getAxios,
         token: findToken,
-        normalize: normalizeResponse
+        normalize: normalizeResponse,
+        // Resposta 2xx que não é sucesso (HTML, success: false) -> VigiaError ou null.
+        problem: responseProblem,
+        toError: toVigiaError
     };
 
     // ------------------------------------------------------------------
@@ -2337,26 +2819,55 @@
         return this;
     };
 
+    /*
+     * Erro dentro de um callback (onSuccess, on('error')...) é bug de quem
+     * usa o Vigia: vai ao console e não se disfarça de falha da requisição.
+     * Num evento cancelável (before), o erro cancela o envio.
+     */
     VigiaForm.prototype._trigger = function (name, detail, cancelable) {
         var callbackName = 'on' + name.charAt(0).toUpperCase() + name.slice(1);
+        var self = this;
         var result;
+        var failed = false;
+        var call = function (callback, label) {
+            try {
+                return callback.call(self, detail, self);
+            } catch (e) {
+                failed = true;
+                self._callbackError = e;
+                logError('Erro no callback ' + label + ':', e);
+                return undefined;
+            }
+        };
+
+        this._callbackError = null;
 
         if (typeof this.options[callbackName] === 'function') {
-            result = this.options[callbackName].call(this, detail, this);
+            result = call(this.options[callbackName], callbackName);
         }
 
         (this._listeners[name] || []).forEach(function (callback) {
-            callback.call(this, detail, this);
-        }, this);
+            call(callback, 'on(\'' + name + '\')');
+        });
 
         var allowed = emit(this.form, 'vigia:' + name, extend({ form: this.form, vigia: this }, detail), cancelable);
 
-        return result !== false && allowed;
+        return result !== false && allowed && !(cancelable && failed);
     };
 
     VigiaForm.prototype._setState = function (state) {
         extend(this, state);
 
+        if (typeof this.options.onState === 'function') {
+            try {
+                this._emitState();
+            } catch (e) {
+                logError('Erro no callback onState:', e);
+            }
+        }
+    };
+
+    VigiaForm.prototype._emitState = function () {
         if (typeof this.options.onState === 'function') {
             this.options.onState({
                 errors: this.errors,
@@ -2586,8 +3097,8 @@
         };
     };
 
-    // Valida o formulário inteiro e mostra os erros.
-    VigiaForm.prototype.validate = function () {
+    // Valida o formulário inteiro e mostra os erros. options.focus: foca o primeiro.
+    VigiaForm.prototype.validate = function (options) {
         var self = this;
         var data = this.getData();
 
@@ -2595,12 +3106,8 @@
             result = self._inDomOrder(result);
             self.clearErrors({ keepMessage: true });
 
-            // Erros sem campo na tela vão para a mensagem geral: nunca bloqueiam em silêncio.
-            var unmapped = self.showErrors(result.errors, { focus: false, general: false });
-
-            if (unmapped.length) {
-                self.notify(unmapped.join(' '), 'error');
-            }
+            // Erros sem campo visível vão para a mensagem geral: nunca bloqueiam em silêncio.
+            self.showErrors(result.errors, { focus: !!(options && options.focus) });
 
             return result;
         });
@@ -2815,7 +3322,12 @@
 
         var self = this;
         var unmapped = [];
+        var rendered = [];
         var merged = extend({}, this.errors);
+        var visibleMessages = function (list, key) {
+            // _general junta erros diferentes entre si: mostra todos.
+            return config.firstErrorOnly && key.charAt(0) !== '_' ? list.slice(0, 1) : list;
+        };
 
         this._mapped = 0;
 
@@ -2827,55 +3339,118 @@
             merged[key] = errors[key];
 
             if (key.charAt(0) === '_' || !self._renderField(key, errors[key])) {
-                unmapped = unmapped.concat(config.firstErrorOnly ? errors[key].slice(0, 1) : errors[key]);
+                unmapped = unmapped.concat(visibleMessages(errors[key], key));
             } else {
                 self._mapped++;
+                rendered.push(key);
             }
         });
 
         this._setState({ errors: merged });
 
-        if (options.general && unmapped.length) {
-            this.notify(unmapped.join(' '), 'error');
+        // Foca antes de conferir a visibilidade: o foco abre a aba do primeiro erro.
+        this._focused = options.focus ? this.focusFirstError() : false;
+
+        // Campo com erro que ninguém vê (aba fechada, seção oculta): a
+        // mensagem vai também para o aviso geral, senão o envio "não faz nada".
+        if (this.option('render', null, true) !== false) {
+            rendered.forEach(function (key) {
+                if (!self._errorIsVisible(key)) {
+                    unmapped = unmapped.concat(visibleMessages(errors[key], key));
+                }
+            });
         }
 
-        if (options.focus) {
-            this.focusFirstError();
+        if (options.general && unmapped.length) {
+            this.notify(unmapped, 'error', { reveal: !this._focused });
         }
 
         return unmapped;
     };
 
+    VigiaForm.prototype._errorIsVisible = function (key) {
+        var feedback = this._feedbackFor(key, [], false);
+        var nodes = this._elementsFor(key).concat(feedback ? [feedback] : []);
+
+        return !nodes.length || nodes.some(isVisible);
+    };
+
+    /*
+     * Foca o primeiro campo com erro, na ordem do formulário. Se ele está
+     * numa aba ou <details> fechado, abre antes. Devolve true se focou.
+     */
     VigiaForm.prototype.focusFirstError = function () {
         if (!this.option('focusInvalid', 'data-vigia-focus', config.focusInvalid)) {
-            return;
+            return false;
         }
 
         var self = this;
         var keys = Object.keys(this.errors);
-        var first = this.elements().filter(function (el) {
+        var candidates = this.elements().filter(function (el) {
             return keys.some(function (key) {
                 return self._elementsFor(key).indexOf(el) !== -1;
             });
-        })[0];
+        });
 
-        if (first && typeof first.focus === 'function') {
-            first.focus();
+        for (var i = 0; i < candidates.length; i++) {
+            var el = candidates[i];
 
-            if (first.scrollIntoView && !isInViewport(first)) {
-                first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            if (typeof el.focus !== 'function' || str(el.type).toLowerCase() === 'hidden' || !revealElement(el)) {
+                continue;
             }
-        }
-    };
 
-    function isInViewport(el) {
-        if (!el.getBoundingClientRect || !window.innerHeight) {
+            el.focus();
+            scrollIntoViewIfNeeded(el);
+
             return true;
         }
 
-        var rect = el.getBoundingClientRect();
+        return false;
+    };
 
-        return rect.top >= 0 && rect.bottom <= window.innerHeight;
+    /*
+     * Deixa um campo visível: abre o <details> e ativa a aba (role="tabpanel"
+     * do TabsHelper, Joomla 4/5 e Bootstrap; .tab-pane do Joomla 3) onde ele
+     * está. Antes dispara vigia:reveal: quem tiver sanfona própria pode
+     * abrir e chamar preventDefault().
+     */
+    function revealElement(el) {
+        if (isVisible(el)) {
+            return true;
+        }
+
+        if (!emit(el, 'vigia:reveal', { element: el }, true)) {
+            return isVisible(el);
+        }
+
+        var panels = [];
+
+        for (var node = el.parentElement; node && node !== document.body; node = node.parentElement) {
+            if (node.tagName === 'DETAILS' && !node.open) {
+                node.open = true;
+            }
+
+            if (node.id && (node.getAttribute('role') === 'tabpanel' || (node.classList && node.classList.contains('tab-pane')))) {
+                panels.unshift(node);
+            }
+        }
+
+        // De fora para dentro: aba dentro de aba abre na ordem certa.
+        panels.forEach(function (panel) {
+            if (isVisible(panel)) {
+                return;
+            }
+
+            var id = cssEscape(panel.id);
+            var tab = document.querySelector('[role="tab"][aria-controls="' + id + '"], [aria-controls="' + id + '"]')
+                || document.querySelector('[data-bs-toggle="tab"][data-bs-target="#' + id + '"], [data-bs-toggle="tab"][href="#' + id + '"], [data-toggle="tab"][href="#' + id + '"]');
+
+            if (tab && typeof tab.click === 'function') {
+                tab.click();
+            }
+        });
+
+        return isVisible(el);
     }
 
     VigiaForm.prototype.clearErrors = function (options) {
@@ -2907,11 +3482,20 @@
      * formulário, Joomla.renderMessages (notify: 'auto' ou 'joomla'),
      * ou uma caixa criada no topo do formulário.
      */
-    VigiaForm.prototype.notify = function (message, type) {
+    /*
+     * message: texto ou lista de textos (mais de um vira lista na tela).
+     * options.reveal: rola até a mensagem se ela estiver fora da tela.
+     */
+    VigiaForm.prototype.notify = function (message, type, options) {
+        var list = (Array.isArray(message) ? message : [message]).map(str).filter(function (text, index, all) {
+            return text.trim() !== '' && all.indexOf(text) === index;
+        });
+        var text = list.join(' ');
         var target = this.form.querySelector('[data-vigia-message]');
         var notify = this.option('notify', 'data-vigia-notify', config.notify);
+        var reveal = !!(options && options.reveal) && !!text;
 
-        this._setState({ message: message || '', messageType: message ? type : '' });
+        this._setState({ message: text, messageType: text ? type : '' });
 
         if (notify === false || notify === 'none') {
             return;
@@ -2919,18 +3503,37 @@
 
         var joomla = window.Joomla && typeof window.Joomla.renderMessages === 'function';
 
-        if (!target && message && (notify === 'joomla' || (notify === 'auto' && joomla))) {
+        // A mensagem anterior, mostrada pelo Joomla, sai quando a nova chega ou ao limpar.
+        if (!target && this._joomlaMessage && !text) {
+            this._joomlaMessage = false;
+
+            if (window.Joomla && typeof window.Joomla.removeMessages === 'function') {
+                window.Joomla.removeMessages();
+            }
+        }
+
+        if (!target && text && (notify === 'joomla' || (notify === 'auto' && joomla))) {
             var types = { success: 'message', error: 'error', warning: 'warning', info: 'notice' };
             var payload = {};
 
-            payload[types[type] || 'message'] = [message];
-            window.Joomla.renderMessages(payload);
+            payload[types[type] || 'message'] = list;
 
-            return;
+            try {
+                window.Joomla.renderMessages(payload);
+                this._joomlaMessage = true;
+
+                if (reveal) {
+                    scrollIntoViewIfNeeded(document.getElementById('system-message-container'));
+                }
+
+                return;
+            } catch (e) {
+                warn('Joomla.renderMessages falhou; a mensagem vai na caixa do Vigia.', e);
+            }
         }
 
         if (!target) {
-            if (!message) {
+            if (!text) {
                 return;
             }
 
@@ -2944,12 +3547,34 @@
             removeClasses(target, config.classes.alert[key]);
         });
 
-        target.textContent = message || '';
         target.setAttribute('role', type === 'error' ? 'alert' : 'status');
-        target.style.display = message ? '' : 'none';
+        target.textContent = '';
 
-        if (message && config.classes.alert[type]) {
+        if (list.length > 1) {
+            var ul = document.createElement('ul');
+
+            ul.className = 'vigia-alert-list mb-0';
+
+            list.forEach(function (item) {
+                var li = document.createElement('li');
+
+                li.textContent = item;
+                ul.appendChild(li);
+            });
+
+            target.appendChild(ul);
+        } else {
+            target.textContent = text;
+        }
+
+        target.style.display = text ? '' : 'none';
+
+        if (text && config.classes.alert[type]) {
             addClasses(target, config.classes.alert[type]);
+        }
+
+        if (reveal) {
+            scrollIntoViewIfNeeded(target);
         }
     };
 
@@ -3029,7 +3654,9 @@
         var self = this;
         var form = this.form;
 
-        if (this.loading) {
+        // _busy cobre também a validação (regra remote, dimensões de imagem):
+        // dois cliques rápidos não viram dois envios.
+        if (this.loading || this._busy) {
             return Promise.resolve(null);
         }
 
@@ -3039,11 +3666,11 @@
             return Promise.resolve(null);
         }
 
+        this._busy = true;
         this.notify('', '');
 
-        return this.validate().then(function (result) {
+        return this.validate({ focus: true }).then(function (result) {
             if (!result.valid) {
-                self.focusFirstError();
                 self._trigger('invalid', { errors: result.errors });
 
                 return { valid: false, errors: result.errors };
@@ -3052,6 +3679,10 @@
             var data = self.getData();
 
             if (self._trigger('before', { data: data }, true) === false) {
+                if (self._callbackError) {
+                    self.notify(httpMessage('client'), 'error', { reveal: true });
+                }
+
                 return null;
             }
 
@@ -3070,6 +3701,17 @@
             }
 
             return self._send(submitter);
+        }).catch(function (error) {
+            // Falha inesperada antes do envio (bug numa regra ou no DOM): o usuário é avisado.
+            var failure = toVigiaError(error);
+
+            self.notify(failure.message, 'error', { reveal: true });
+
+            return { valid: false, errors: {}, error: failure };
+        }).then(function (outcome) {
+            self._busy = false;
+
+            return outcome;
         });
     };
 
@@ -3123,68 +3765,84 @@
             };
         }
 
+        var finalRequest = extend(request, extra);
+
         this._setLoading(true, submitter);
 
-        return http.request(extend(request, extra)).then(function (response) {
-            if (!response.json) {
-                throw VigiaError(httpMessage('unexpected'), { httpStatus: response.httpStatus, errors: {}, response: response });
+        // Sucesso e falha em ramos separados: um erro depois da resposta (num
+        // callback, no reset) não pode virar "falha de conexão".
+        return http.request(finalRequest).then(function (response) {
+            var problem = responseProblem(response, finalRequest.url);
+
+            if (problem) {
+                reportError(problem, finalRequest);
+
+                return self._failed(problem);
             }
 
-            if (response.success === false) {
-                throw VigiaError(response.message || httpMessage(400), {
-                    httpStatus: response.httpStatus,
-                    status: response.status,
-                    errors: response.errors,
-                    data: response.data,
-                    response: response
-                });
-            }
-
-            self._setState({ response: response });
-            self.clearErrors({ keepMessage: true });
-
-            if (response.message && self.option('successMessage', 'data-vigia-success-message', true) !== false) {
-                self.notify(response.message, response.status === 'aviso' ? 'warning' : response.status === 'info' ? 'info' : 'success');
-            }
-
-            self._trigger('success', { response: response, data: response.data });
-
-            if (self.option('reset', 'data-vigia-reset', false)) {
-                form.reset();
-            }
-
-            var redirect = self.option('redirect', 'data-vigia-redirect', '')
-                || (isObject(response.data) && response.data.redirect ? response.data.redirect : '');
-
-            if (redirect && redirect !== true) {
-                window.location.href = redirect;
-            }
-
-            return response;
+            return self._succeeded(response);
+        }, function (error) {
+            return self._failed(toVigiaError(error));
         }).catch(function (error) {
-            error = toVigiaError(error);
+            // Último recurso: o formulário nunca fica travado em "enviando".
+            var failure = toVigiaError(error);
 
-            self._setState({ response: error.response || null });
+            self.notify(failure.message, 'error', { reveal: true });
 
-            // Erros nos campos já explicam o problema; a mensagem geral só
-            // aparece para o que não tem campo (ou quando não há erros).
-            var unmapped = self.showErrors(error.errors || {}, { general: false });
-
-            if (unmapped.length) {
-                self.notify(unmapped.join(' '), 'error');
-            } else if (!self._mapped) {
-                self.notify(error.message, 'error');
-            }
-
-            self._trigger('error', { error: error, errors: error.errors || {} });
-
-            return error.response || { success: false, message: error.message, errors: error.errors || {} };
+            return { success: false, message: failure.message, errors: {} };
         }).then(function (outcome) {
             self._setLoading(false, submitter);
             self._trigger('complete', { response: outcome });
 
             return outcome;
         });
+    };
+
+    VigiaForm.prototype._succeeded = function (response) {
+        var form = this.form;
+
+        this._setState({ response: response });
+        this.clearErrors({ keepMessage: true });
+
+        if (response.message && this.option('successMessage', 'data-vigia-success-message', true) !== false) {
+            this.notify(response.message, response.status === 'aviso' ? 'warning' : response.status === 'info' ? 'info' : 'success');
+        }
+
+        this._trigger('success', { response: response, data: response.data });
+
+        if (this.option('reset', 'data-vigia-reset', false)) {
+            form.reset();
+        }
+
+        var redirect = this.option('redirect', 'data-vigia-redirect', '')
+            || (isObject(response.data) && response.data.redirect ? response.data.redirect : '');
+
+        if (redirect && redirect !== true) {
+            window.location.href = redirect;
+        }
+
+        return response;
+    };
+
+    VigiaForm.prototype._failed = function (error) {
+        this._setState({ response: error.response || null });
+
+        // Requisição cancelada de propósito (AbortController): sem aviso na tela.
+        if (!error.isCancel) {
+            // Erros nos campos já explicam o problema; a mensagem geral só
+            // aparece para o que não tem campo visível (ou quando não há erros).
+            var unmapped = this.showErrors(error.errors || {}, { general: false });
+
+            if (unmapped.length) {
+                this.notify(unmapped, 'error', { reveal: !this._focused });
+            } else if (!this._mapped) {
+                this.notify(error.message, 'error', { reveal: true });
+            }
+        }
+
+        this._trigger('error', { error: error, errors: error.errors || {} });
+
+        return error.response || { success: false, message: error.message, errors: error.errors || {}, error: error };
     };
 
     VigiaForm.prototype.reset = function () {
@@ -3354,6 +4012,10 @@
         config: function (options) {
             if (options) {
                 deepExtend(config, options);
+
+                if (axiosInstance && options.timeout !== undefined) {
+                    axiosInstance.defaults.timeout = config.timeout;
+                }
             }
 
             return config;
