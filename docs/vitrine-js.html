@@ -219,7 +219,7 @@ vitrine.exportUrl(&#x27;index.php?option=com_loja&amp;task=pedidos.exportar&#x27
 <tr><td><code>data-select</code></td><td>checkbox de seleção da linha (o valor é o id)</td></tr>
 <tr><td><code>data-action="nome"</code></td><td>botão de ação da linha (veja <a href="#acoes">Ações</a>)</td></tr>
 </tbody></table></div>
-<p>Links com <code>javascript:</code>, <code>data:</code> ou <code>vbscript:</code> vindos dos dados viram <code>#</code>.</p>
+<p>Links com <code>javascript:</code>, <code>data:</code> ou <code>vbscript:</code> vindos dos dados viram <code>#</code>, mesmo disfarçados com tab, quebra de linha ou caracteres de controle (<code>java&#9;script:</code>, que o navegador executaria). Vale para <code>data-href</code>, <code>data-src</code> e para os <code>data-attr-*</code> que recebem URL (<code>href</code>, <code>src</code>, <code>action</code>, <code>formaction</code>, <code>poster</code>, <code>xlink:href</code>...). <code>data-attr-on*</code> e <code>data-attr-srcdoc</code> são ignorados.</p>
 <h3 id="render-proprio">Renderização própria</h3>
 <div class="codigo"><pre><code data-lang="js">Vitrine.create(&#x27;#produtos&#x27;, {
     renderItem: function (item, index) {
@@ -263,7 +263,8 @@ vitrine.filter({ status: null });                      // remove o filtro</code>
 &lt;div id=&quot;clientes&quot; data-vitrine=&quot;...task=clientes.listar&amp;format=json&quot; data-vitrine-remember=&quot;clientes&quot;&gt; ... &lt;/div&gt;
 &lt;!-- URL: ?option=com_loja&amp;view=painel&amp;pedidos_page=3&amp;pedidos_f_status=pago&amp;clientes_page=2 --&gt;</code></pre></div>
 <h2 id="acoes" data-titulo="Ações">Ações por linha e em lote</h2>
-<p><code>data-action</code> num botão da linha e <code>data-batch-action</code> fora da tabela. Sem código, a ação faz um POST para <code>data-url</code> (com <code>{campo}</code> do item e o token CSRF), mostra a <code>mensagem</code> da resposta em <code>[data-vitrine-message]</code> (ou no <code>Joomla.renderMessages</code>) e recarrega a página atual. Em lote, envia <code>ids[]</code> com os selecionados.</p>
+<p><code>data-action</code> num botão da linha e <code>data-batch-action</code> fora da tabela. Sem código, a ação faz um POST para <code>data-url</code> (com <code>{campo}</code> do item e o token CSRF), mostra a <code>mensagem</code> da resposta em <code>[data-vitrine-message]</code> (ou no <code>Joomla.renderMessages</code>; sem nenhum dos dois, numa caixa criada no topo da vitrine) e recarrega a página atual. Em lote, envia <code>ids[]</code> com os selecionados.</p>
+<p>Enquanto a ação roda, o botão fica desabilitado (<code>aria-busy="true"</code>) e cliques repetidos na mesma ação são ignorados. Uma resposta <code>success: false</code> (ex.: <code>JsonResponse</code> do Joomla com HTTP 200) é tratada como erro; um 422 mostra as mensagens dos campos.</p>
 <div class="tabela"><table><thead><tr><th>Atributo</th><th>Padrão</th><th>O que faz</th></tr></thead><tbody>
 <tr><td><code>data-url</code></td><td>—</td><td>Para onde enviar (obrigatório sem função própria).</td></tr>
 <tr><td><code>data-method</code></td><td><code>post</code></td><td><code>put</code>/<code>patch</code>/<code>delete</code> vão em JSON (leia com <code>InputHelper::request()</code>); <code>get</code> na query.</td></tr>
@@ -315,6 +316,7 @@ vitrine.reset();
 vitrine.selected(); vitrine.selectedIds(); vitrine.clearSelection();
 vitrine.items; vitrine.meta; vitrine.state; vitrine.loading; vitrine.error;
 vitrine.action({ url: &#x27;...&#x27;, confirm: &#x27;Arquivar?&#x27; }, item);   // mesma ação dos botões
+vitrine.retry();                           // repete a última busca que falhou (o [data-vitrine-retry] chama isto)
 vitrine.destroy();
 
 document.querySelector(&#x27;#pedidos&#x27;).addEventListener(&#x27;vitrine:loaded&#x27;, e =&gt; {
@@ -323,7 +325,7 @@ document.querySelector(&#x27;#pedidos&#x27;).addEventListener(&#x27;vitrine:load
 <div class="tabela"><table><thead><tr><th>Evento</th><th>Quando</th><th><code>detail</code></th></tr></thead><tbody>
 <tr><td><code>vitrine:before</code></td><td>antes de buscar (<code>preventDefault()</code> cancela)</td><td><code>params</code></td></tr>
 <tr><td><code>vitrine:loaded</code></td><td>página carregada e desenhada</td><td><code>items</code>, <code>meta</code>, <code>response</code></td></tr>
-<tr><td><code>vitrine:error</code></td><td>falha ao buscar (não dispara em cancelamento)</td><td><code>error</code> (VigiaError)</td></tr>
+<tr><td><code>vitrine:error</code></td><td>falha ao buscar ou ao desenhar (não dispara em cancelamento)</td><td><code>error</code> (VigiaError; <code>error.type</code> diz o tipo)</td></tr>
 <tr><td><code>vitrine:action</code> / <code>vitrine:actionDone</code> / <code>vitrine:actionError</code></td><td>ação (cancelável) / sucesso / falha</td><td><code>name</code>, <code>item</code>, <code>ids</code>, <code>response</code>/<code>error</code></td></tr>
 <tr><td><code>vitrine:selection</code></td><td>seleção mudou</td><td><code>count</code>, <code>ids</code></td></tr>
 <tr><td><code>vitrine:state</code></td><td>começou/terminou de carregar</td><td><code>loading</code></td></tr>
@@ -337,6 +339,16 @@ document.querySelector(&#x27;#pedidos&#x27;).addEventListener(&#x27;vitrine:load
     }
 });</code></pre></div>
 <p>As mesmas funções podem vir nas opções: <code>onBefore</code>, <code>onLoaded</code>, <code>onError</code>, <code>onAction</code>... Outras opções: <code>url</code>, <code>limit</code>, <code>sort</code>, <code>direction</code>, <code>filters</code> (iniciais), <code>params</code> (objeto ou função com parâmetros extras em toda busca), <code>idField</code> (padrão <code>id</code>), <code>prefix</code>, <code>history</code>, <code>autoLoad</code>.</p>
+<h3 id="erros">Erros</h3>
+<p>Quando a busca falha, a lista para de carregar (as linhas fantasma saem) e o erro aparece em <code>[data-vitrine-error]</code>. Sem esse elemento, a Vitrine cria uma caixa logo acima da paginação, com o botão "Tentar de novo". O botão repete exatamente o que falhou: no "carregar mais", busca de novo a página que faltou, sem perder as já mostradas.</p>
+<div class="tabela"><table><thead><tr><th>Situação</th><th>O que aparece</th></tr></thead><tbody>
+<tr><td>4xx/5xx, rede, timeout</td><td>a mensagem do Vigia.js (do servidor ou a padrão)</td></tr>
+<tr><td>422 (filtro inválido)</td><td>as mensagens dos campos (ex.: "A data inicial é inválida.")</td></tr>
+<tr><td>HTTP 200 com HTML (sessão expirada, tela de login, <code>jexit</code>)</td><td>a mensagem de sessão ou de resposta inesperada do Vigia.js, nunca "Nenhum registro"</td></tr>
+<tr><td>HTTP 200 com <code>success: false</code> (<code>JsonResponse</code> do Joomla)</td><td>a <code>message</code> da resposta, como erro</td></tr>
+<tr><td>Erro de JavaScript (template, <code>renderItem</code>, <code>onItem</code>, <code>transform</code>, Vigia ausente)</td><td>"Ocorreu um erro inesperado ao mostrar a lista." (<code>messages.client</code>), com o erro no console</td></tr>
+</tbody></table></div>
+<p>Respostas assim nunca entram no cache nem no pré-carregamento. Na atualização automática (<code>data-vitrine-refresh</code>), as falhas ficam silenciosas, menos a sessão expirada. Erros nos seus callbacks (<code>on(...)</code>, <code>onLoaded</code>, <code>onState</code>) vão para o console sem travar a lista, e uma vitrine mal montada (sem <code>[data-vitrine-items]</code>, por exemplo) não impede as outras da página de iniciar.</p>
 <h2 id="config" data-titulo="Configuração global">Configuração global</h2>
 <div class="codigo"><pre><code data-lang="js">Vitrine.config({
     limit: 20,
@@ -345,7 +357,7 @@ document.querySelector(&#x27;#pedidos&#x27;).addEventListener(&#x27;vitrine:load
     pagesAround: 2,                    // páginas mostradas em volta da atual
     params: { page: &#x27;page&#x27;, limit: &#x27;limit&#x27;, sort: &#x27;sort&#x27;, direction: &#x27;direction&#x27; },   // nomes na requisição
     classes: { pagination: &#x27;pagination&#x27;, pageItem: &#x27;page-item&#x27;, pageLink: &#x27;page-link&#x27;, active: &#x27;active&#x27;, disabled: &#x27;disabled&#x27; },
-    messages: { summary: &#x27;Mostrando :from–:to de :total&#x27;, summaryEmpty: &#x27;Nenhum registro&#x27; }
+    messages: { summary: &#x27;Mostrando :from–:to de :total&#x27;, summaryEmpty: &#x27;Nenhum registro&#x27;, retry: &#x27;Tentar de novo&#x27;, client: &#x27;Ocorreu um erro inesperado ao mostrar a lista. ...&#x27; }
 });
 
 Vitrine.formats.add(&#x27;status&#x27;, function (valor) {

@@ -1,5 +1,5 @@
 /*!
- * Vitrine.js 1.0.0: estilos mínimos (ordenação, carregamento, seleção).
+ * Vitrine.js 1.1.0: estilos mínimos (ordenação, carregamento, seleção).
  * A paginação usa as classes do Bootstrap (.pagination, .page-item, .page-link).
  */
 [data-sort] {
@@ -266,5 +266,62 @@
         background: #161b22;
         border-color: #30363d;
         color: #e6edf3;
+    }
+}
+
+/* Mensagens e erros criados pela Vitrine (sem Bootstrap) */
+.vitrine-message,
+.vitrine-error {
+    margin: 0 0 1rem;
+    padding: .75rem 1rem;
+    border: 1px solid;
+    border-radius: .375rem;
+}
+
+.vitrine-message.alert-success {
+    color: #067647;
+    background: #ecfdf3;
+    border-color: #75e0a7;
+}
+
+.vitrine-message.alert-danger,
+.vitrine-error {
+    color: #b42318;
+    background: #fef3f2;
+    border-color: #fda29b;
+}
+
+.vitrine-message-list {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.vitrine-retry {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+[data-action][aria-busy="true"] {
+    cursor: progress;
+    opacity: .6;
+}
+
+@media (prefers-color-scheme: dark) {
+    .vitrine-message.alert-success {
+        color: #75e0a7;
+        background: #053321;
+        border-color: #085d3a;
+    }
+
+    .vitrine-message.alert-danger,
+    .vitrine-error {
+        color: #fda29b;
+        background: #55160c;
+        border-color: #912018;
     }
 }

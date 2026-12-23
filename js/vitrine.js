@@ -1,5 +1,5 @@
 /*!
- * Vitrine.js 1.0.0
+ * Vitrine.js 1.1.0
  * Telas de listagem para componentes Joomla: paginação, ordenação e
  * filtros na URL, busca com espera, cancelamento da requisição anterior,
  * ações por linha e em lote. Par do Vigia.js, sobre
@@ -18,7 +18,7 @@
     'use strict';
 
     var document = window.document;
-    var VERSION = '1.0.0';
+    var VERSION = '1.1.0';
 
     var config = {
         limit: 20,
@@ -63,6 +63,9 @@
             goTo: 'Ir para a página',
             go: 'Ir',
             loadMore: 'Carregar mais (:remaining restantes)',
+            retry: 'Tentar de novo',
+            // Erro de JavaScript (callback, template, Vigia ausente): detalhes no console.
+            client: 'Ocorreu um erro inesperado ao mostrar a lista. Atualize a página e tente novamente.',
             allLoaded: 'Todos os :total registros carregados'
         }
     };
@@ -165,6 +168,120 @@
         }
 
         return window.Vigia;
+    }
+
+    function logError() {
+        if (window.console && window.console.error) {
+            window.console.error.apply(window.console, ['[Vitrine]'].concat([].slice.call(arguments)));
+        }
+    }
+
+    // Requisição que nunca lança: sem Vigia/axios, rejeita (e a tela mostra o erro).
+    function request(method, url, data, options) {
+        try {
+            return method === 'get'
+                ? vigia().http.get(url, data, options)
+                : vigia().http.request(extend({ url: url, method: method, data: data }, options));
+        } catch (e) {
+            return Promise.reject(e);
+        }
+    }
+
+    function clientError(original) {
+        var error = new Error(config.messages.client);
+
+        error.name = 'VigiaError';
+        error.type = 'client';
+        error.isClient = true;
+        error.errors = {};
+        error.original = original;
+
+        return error;
+    }
+
+    // Qualquer erro -> VigiaError (o do Vigia 1.1+ classifica e registra no console).
+    function toError(error) {
+        if (error && error.name === 'VigiaError') {
+            return error;
+        }
+
+        if (window.Vigia && window.Vigia.http && typeof window.Vigia.http.toError === 'function') {
+            var converted = window.Vigia.http.toError(error);
+
+            if (converted.isClient) {
+                converted.message = config.messages.client;
+            }
+
+            return converted;
+        }
+
+        logError('Erro de JavaScript:', error);
+
+        return clientError(error);
+    }
+
+    /*
+     * Resposta 2xx que não é sucesso: HTML no lugar de JSON (sessão
+     * expirada, tela de login) ou success: false (JsonResponse do Joomla).
+     * Antes isso virava "Nenhum registro" ou uma mensagem verde.
+     */
+    function responseProblem(response, url) {
+        var V = window.Vigia;
+
+        if (V && V.http && typeof V.http.problem === 'function') {
+            return V.http.problem(response, url);
+        }
+
+        if (!response || response.json === false || response.success === false) {
+            var error = new Error((response && response.message) || config.messages.error);
+
+            error.name = 'VigiaError';
+            error.type = response && response.json === false ? 'unexpected' : 'http';
+            error.errors = (response && response.errors) || {};
+            error.response = response || null;
+
+            return error;
+        }
+
+        return null;
+    }
+
+    // Resposta 2xx sem sucesso: o que o desenvolvedor precisa para achar a causa.
+    function reportProblem(problem, requisicao) {
+        var data = problem.response ? problem.response.data : null;
+        var details = { tipo: problem.type, mensagem: problem.message, requisicao: requisicao };
+
+        if (typeof data === 'string' && data.trim() !== '') {
+            details.resposta = data.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
+        }
+
+        logError('Resposta sem sucesso:', details);
+    }
+
+    // Mensagens de um erro: as dos campos (422) dizem o que corrigir; senão, a mensagem.
+    function errorMessages(error) {
+        var list = [];
+        var errors = (error && error.errors) || {};
+
+        Object.keys(errors).forEach(function (key) {
+            [].concat(errors[key]).forEach(function (text) {
+                text = str(text).trim();
+
+                if (text && list.indexOf(text) === -1) {
+                    list.push(text);
+                }
+            });
+        });
+
+        return list.length ? list : [(error && error.message) || config.messages.error];
+    }
+
+    function cssEscape(value) {
+        if (window.CSS && window.CSS.escape) {
+            return window.CSS.escape(value);
+        }
+
+        return String(value).replace(/["\\\]\[]/g, '\\$&');
     }
 
     // ------------------------------------------------------------------
@@ -397,21 +514,37 @@
         return this;
     };
 
+    /*
+     * Erro num callback (onLoaded, on('state')...) é bug de quem usa a
+     * Vitrine: vai ao console e não trava a lista. Num evento cancelável
+     * (before, action), o erro cancela.
+     */
     VitrineInstance.prototype._trigger = function (name, detail, cancelable) {
         var callbackName = 'on' + name.charAt(0).toUpperCase() + name.slice(1);
+        var self = this;
         var result;
+        var failed = false;
+        var call = function (callback, label) {
+            try {
+                return callback.call(self, detail, self);
+            } catch (e) {
+                failed = true;
+                logError('Erro no callback ' + label + ':', e);
+                return undefined;
+            }
+        };
 
         if (typeof this.options[callbackName] === 'function') {
-            result = this.options[callbackName].call(this, detail, this);
+            result = call(this.options[callbackName], callbackName);
         }
 
         (this._listeners[name] || []).forEach(function (callback) {
-            callback.call(this, detail, this);
-        }, this);
+            call(callback, 'on(\'' + name + '\')');
+        });
 
         var allowed = emit(this.el, 'vitrine:' + name, extend({ vitrine: this }, detail), cancelable);
 
-        return result !== false && allowed;
+        return result !== false && allowed && !(cancelable && failed);
     };
 
     // Parâmetros da requisição: page, limit, sort, direction + filtros.
@@ -440,19 +573,28 @@
 
     /*
      * Busca a página atual. Uma requisição em andamento é cancelada:
-     * a última busca digitada sempre vence.
-     */
-    /*
-     * Busca a página atual. Uma requisição em andamento é cancelada:
      * a última busca digitada sempre vence. Opções: force (ignora o
      * cache), append (soma itens: "carregar mais"), background
      * (atualização automática: sem indicador de carregamento).
      */
     VitrineInstance.prototype.load = function (options) {
         var self = this;
-        var sequence = ++this._sequence;
+        var params;
 
         options = options || {};
+
+        try {
+            params = this.params();
+        } catch (e) {
+            return Promise.resolve(this._fail(toError(e), options));
+        }
+
+        // Cancelado no before: a requisição em andamento segue valendo (nada fica preso em "carregando").
+        if (this._trigger('before', { params: params }, true) === false) {
+            return Promise.resolve(null);
+        }
+
+        var sequence = ++this._sequence;
 
         if (this._controller) {
             this._controller.abort();
@@ -465,12 +607,6 @@
 
         this._controller = typeof window.AbortController !== 'undefined' ? new window.AbortController() : null;
 
-        var params = this.params();
-
-        if (this._trigger('before', { params: params }, true) === false) {
-            return Promise.resolve(null);
-        }
-
         // Recargas (reload) e restaurações do histórico não criam entradas novas.
         if (!options.background && !options.fromHistory && !this._restoring) {
             this._writeUrl();
@@ -479,9 +615,19 @@
         this._restoring = false;
 
         var cached = options.force ? null : this._cacheGet(params);
+        // Erro ao desenhar (template, renderItem, onItem, transform): nunca deixa a lista presa.
+        var renderFailed = function (error) {
+            if (sequence !== self._sequence) {
+                return null;
+            }
+
+            return self._fail(toError(error), options);
+        };
 
         if (cached) {
-            return Promise.resolve(this._apply(cached, options, true));
+            return Promise.resolve().then(function () {
+                return self._apply(cached, options, true);
+            }).catch(renderFailed);
         }
 
         if (!options.background) {
@@ -489,34 +635,76 @@
             this._renderSkeleton(options.append);
         }
 
-        return vigia().http.get(this.url, params, this._controller ? { signal: this._controller.signal } : {}).then(function (response) {
+        return request('get', this.url, params, this._controller ? { signal: this._controller.signal } : {}).then(function (response) {
             if (sequence !== self._sequence) {
                 return null;
+            }
+
+            var problem = responseProblem(response, self.url);
+
+            if (problem) {
+                reportProblem(problem, 'GET ' + self.url);
+
+                return self._fail(problem, options);
             }
 
             self._cacheSet(params, response);
 
             return self._apply(response, options, false);
         }, function (error) {
-            if (error && error.isCancel) {
+            error = toError(error);
+
+            if (error.isCancel || sequence !== self._sequence) {
                 return null;
             }
 
-            if (sequence !== self._sequence) {
-                return null;
-            }
+            return self._fail(error, options);
+        }).catch(renderFailed);
+    };
 
-            self.error = error;
-            self._setLoading(false);
+    /*
+     * Falha ao buscar ou desenhar: tira o carregamento e as linhas
+     * fantasma, mostra o erro (com "Tentar de novo") e guarda o que
+     * falhou para retry() repetir exatamente isso.
+     */
+    VitrineInstance.prototype._fail = function (error, options) {
+        options = options || {};
 
-            if (!options.background) {
-                self._renderError(error);
-            }
+        // "Carregar mais" que falhou: a página volta, senão a próxima tentativa pularia uma.
+        if (options.append && options.previousPage) {
+            this.state.page = options.previousPage;
+        }
 
-            self._trigger('error', { error: error });
+        this.error = error;
+        this._failed = options;
+        this._removeSkeleton();
+        this._setLoading(false);
 
-            return null;
-        });
+        if (this.parts.empty && !this.items.length) {
+            this.parts.empty.hidden = true;
+        }
+
+        // Em segundo plano, só a sessão vencida aparece: o resto tenta de novo no próximo ciclo.
+        if (!options.background || error.isSession) {
+            this._renderError(error);
+        }
+
+        this._trigger('error', { error: error });
+
+        return null;
+    };
+
+    // Repete a última busca que falhou (o botão [data-vitrine-retry] chama isto).
+    VitrineInstance.prototype.retry = function () {
+        var failed = this._failed;
+
+        this._failed = null;
+
+        if (failed && failed.append) {
+            return this.loadMore();
+        }
+
+        return this.load({ force: true });
     };
 
     // Aplica uma resposta (do servidor ou do cache) e desenha.
@@ -532,6 +720,7 @@
         var start = append ? this.items.length : 0;
 
         this.response = response;
+        this._failed = null;
         this.items = append ? this.items.concat(items) : items;
         this.meta = paginacao || { total: this.items.length, por_pagina: this.state.limit, pagina_atual: 1, total_paginas: 1 };
         this.error = null;
@@ -615,8 +804,17 @@
 
         this._prefetchController = typeof window.AbortController !== 'undefined' ? new window.AbortController() : null;
 
-        vigia().http.get(this.url, params, this._prefetchController ? { signal: this._prefetchController.signal } : {}).then(function (response) {
-            self._cacheSet(params, response);
+        // vigiaLog: false: falha no pré-carregamento não é erro de ninguém (o clique busca de novo).
+        var options = { vigiaLog: false };
+
+        if (this._prefetchController) {
+            options.signal = this._prefetchController.signal;
+        }
+
+        request('get', this.url, params, options).then(function (response) {
+            if (!responseProblem(response, self.url)) {
+                self._cacheSet(params, response);
+            }
         }, function () {
             // Falha no pré-carregamento não importa: o clique busca de novo.
         });
@@ -641,7 +839,7 @@
 
         this.state.page = current + 1;
 
-        return this.load({ append: true });
+        return this.load({ append: true, previousPage: current });
     };
 
     VitrineInstance.prototype._isAppendMode = function () {
@@ -739,6 +937,7 @@
      */
     VitrineInstance.prototype.action = function (options, item) {
         var self = this;
+        var element = options.element || null;
         var ids = item ? [getPath(item, this.idField)] : this.selectedIds();
         var url = item ? fillUrl(options.url, item) : options.url;
         var method = str(options.method || 'post').toLowerCase();
@@ -756,6 +955,15 @@
             return Promise.resolve(null);
         }
 
+        // A mesma ação nos mesmos itens já está rodando: clique repetido não manda de novo.
+        var key = method + ' ' + url + ' ' + ids.join(',');
+
+        this._running = this._running || {};
+
+        if (this._running[key]) {
+            return Promise.resolve(null);
+        }
+
         var detail = { name: options.name, item: item, ids: ids };
 
         if (this._trigger('action', detail, true) === false) {
@@ -768,13 +976,28 @@
             body.ids = ids;
         }
 
+        this._running[key] = true;
+        this._setBusy(element, true);
+
+        var finish = function () {
+            delete self._running[key];
+            self._setBusy(element, false);
+        };
+
         // PUT/PATCH/DELETE vão em JSON: o PHP só lê corpo de formulário em POST
         // (no controller, leia com InputHelper::request() ou json()).
-        var request = method === 'get'
-            ? vigia().http.get(url, body)
-            : vigia().http.request({ url: url, method: method, data: body, json: method !== 'post' });
+        var sent = request(method, url, body, method === 'get' || method === 'post' ? {} : { json: true });
 
-        return request.then(function (response) {
+        return sent.then(function (response) {
+            var problem = responseProblem(response, url);
+
+            if (problem) {
+                reportProblem(problem, method.toUpperCase() + ' ' + url);
+
+                throw problem;
+            }
+
+            finish();
             self._notify(response.message, 'success');
             self.clearCache();
             self._trigger('actionDone', extend({ response: response }, detail));
@@ -790,12 +1013,41 @@
             }
 
             return response;
-        }, function (error) {
-            self._notify(error.message, 'error');
+        }).catch(function (error) {
+            finish();
+            error = toError(error);
+
+            // Erros de campo (422) dizem o que corrigir; cancelamento não mostra nada.
+            if (!error.isCancel) {
+                self._notify(errorMessages(error), 'error');
+            }
+
             self._trigger('actionError', extend({ error: error }, detail));
 
             return null;
         });
+    };
+
+    // Botão da ação desabilitado enquanto ela roda.
+    VitrineInstance.prototype._setBusy = function (element, busy) {
+        if (!element) {
+            return;
+        }
+
+        if (busy) {
+            element.__vitrineDisabled = element.disabled;
+            element.setAttribute('aria-busy', 'true');
+
+            if ('disabled' in element) {
+                element.disabled = true;
+            }
+        } else {
+            element.removeAttribute('aria-busy');
+
+            if ('disabled' in element) {
+                element.disabled = !!element.__vitrineDisabled;
+            }
+        }
     };
 
     VitrineInstance.prototype.destroy = function () {
@@ -862,8 +1114,17 @@
                 var name = actionEl.getAttribute(isBatch ? 'data-batch-action' : 'data-action');
                 var handler = self.options.actions && self.options.actions[name];
 
+                if (actionEl.getAttribute('aria-busy') === 'true') {
+                    return;
+                }
+
                 if (typeof handler === 'function') {
-                    handler.call(self, isBatch ? self.selected() : item, self, actionEl);
+                    try {
+                        handler.call(self, isBatch ? self.selected() : item, self, actionEl);
+                    } catch (e) {
+                        logError('Erro na ação "' + name + '":', e);
+                        self._notify(config.messages.client, 'error');
+                    }
 
                     return;
                 }
@@ -873,8 +1134,11 @@
                     url: actionEl.getAttribute('data-url'),
                     method: actionEl.getAttribute('data-method'),
                     confirm: actionEl.getAttribute('data-confirm'),
-                    reload: actionEl.getAttribute('data-reload') !== 'false'
-                }, isBatch ? null : item);
+                    reload: actionEl.getAttribute('data-reload') !== 'false',
+                    element: actionEl
+                }, isBatch ? null : item).then(null, function (e) {
+                    logError(e && e.message ? e.message : e);
+                });
 
                 return;
             }
@@ -897,7 +1161,7 @@
 
             if (target.closest('[data-vitrine-retry]')) {
                 event.preventDefault();
-                self.load();
+                self.retry();
 
                 return;
             }
@@ -1073,7 +1337,9 @@
     };
 
     VitrineInstance.prototype._formHasField = function (key) {
-        return !!(this.parts.filters && this.parts.filters.querySelector('[name="' + key + '"], [name="' + key + '[]"]'));
+        var name = cssEscape(key);
+
+        return !!(this.parts.filters && this.parts.filters.querySelector('[name="' + name + '"], [name="' + name + '[]"]'));
     };
 
     VitrineInstance.prototype._cleanFilters = function (filters) {
@@ -1375,11 +1641,12 @@
                 if (attribute.name.indexOf('data-attr-') === 0) {
                     var name = attribute.name.slice(10);
 
-                    if (/^on/i.test(name)) {
-                        return;   // nunca cria manipuladores de evento a partir de dados
+                    // Nunca cria manipuladores de evento nem documentos (srcdoc) a partir de dados.
+                    if (/^on/i.test(name) || name === 'srcdoc') {
+                        return;
                     }
 
-                    el.setAttribute(name, name === 'href' || name === 'src' ? safeUrl(fillUrl(attribute.value, item)) : fillText(attribute.value, item));
+                    el.setAttribute(name, URL_ATTRIBUTES.indexOf(name) !== -1 ? safeUrl(fillUrl(attribute.value, item)) : fillText(attribute.value, item));
                 } else if (attribute.name.indexOf('data-class-') === 0) {
                     if (truthy(getPath(item, attribute.value))) {
                         el.classList.add(attribute.name.slice(11));
@@ -1393,10 +1660,20 @@
         return !(value === null || value === undefined || value === false || value === 0 || value === '0' || value === '' || (Array.isArray(value) && !value.length));
     }
 
-    // Bloqueia javascript:, data: e afins em links montados com dados.
+    /*
+     * Bloqueia javascript:, data: e afins em links montados com dados. O
+     * navegador ignora tab, quebra de linha e caracteres de controle na URL
+     * ("java\tscript:" roda como javascript:): eles saem antes de conferir.
+     */
     function safeUrl(url) {
-        return /^\s*(javascript|data|vbscript):/i.test(url) ? '#' : url;
+        var text = str(url);
+        var probe = text.replace(/[\u0000-\u0020\u007f-\u009f]+/g, '').toLowerCase();
+
+        return /^(javascript|data|vbscript):/.test(probe) ? '#' : text;
     }
+
+    // Atributos que o navegador trata como URL (data-attr-* passa pelo safeUrl neles).
+    var URL_ATTRIBUTES = ['href', 'src', 'action', 'formaction', 'xlink:href', 'poster', 'background', 'cite', 'data', 'codebase', 'ping'];
 
     VitrineInstance.prototype._paginationStyle = function () {
         var nav = this.parts.pagination;
@@ -2008,47 +2285,129 @@
         this._trigger('selection', { count: count, ids: this.selectedIds() });
     };
 
+    /*
+     * Erro ao carregar a lista: em [data-vitrine-error] ou, sem ele, numa
+     * caixa criada logo acima da paginação, sempre com "Tentar de novo".
+     */
     VitrineInstance.prototype._renderError = function (error) {
-        var text = (error && error.message) || config.messages.error;
+        var box = this.parts.error || this._createErrorBox();
+        var target = box.querySelector('[data-vitrine-error-message]') || box;
 
-        if (this.parts.error) {
-            var target = this.parts.error.querySelector('[data-vitrine-error-message]') || this.parts.error;
-
-            target.textContent = text;
-            this.parts.error.hidden = false;
-        } else {
-            this._notify(text, 'error');
-        }
+        fillMessages(target, errorMessages(error));
+        box.hidden = false;
 
         if (this.parts.empty) {
             this.parts.empty.hidden = true;
         }
+
+        if (box.scrollIntoView && box.getBoundingClientRect && window.innerHeight) {
+            var rect = box.getBoundingClientRect();
+
+            if (rect.top < 0 || rect.bottom > window.innerHeight) {
+                box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+        }
     };
 
-    // Mensagem geral: [data-vitrine-message] da vitrine, ou Joomla.renderMessages.
+    VitrineInstance.prototype._createErrorBox = function () {
+        var box = document.createElement('div');
+        var text = document.createElement('span');
+        var retry = document.createElement('button');
+
+        box.className = 'alert alert-danger vitrine-error';
+        box.setAttribute('data-vitrine-error', '');
+        box.setAttribute('data-vitrine-created', '');
+        box.setAttribute('role', 'alert');
+        text.setAttribute('data-vitrine-error-message', '');
+        retry.type = 'button';
+        retry.className = 'btn btn-sm btn-link vitrine-retry';
+        retry.setAttribute('data-vitrine-retry', '');
+        retry.textContent = config.messages.retry;
+        box.appendChild(text);
+        box.appendChild(document.createTextNode(' '));
+        box.appendChild(retry);
+
+        var nav = this.parts.pagination;
+
+        if (nav && nav.parentNode) {
+            nav.parentNode.insertBefore(box, nav);
+        } else {
+            this.el.appendChild(box);
+        }
+
+        this.parts.error = box;
+
+        return box;
+    };
+
+    // Uma mensagem vira texto; várias, uma lista.
+    function fillMessages(target, list) {
+        target.textContent = '';
+
+        if (list.length === 1) {
+            target.textContent = list[0];
+            return;
+        }
+
+        var ul = document.createElement('ul');
+
+        ul.className = 'vitrine-message-list mb-0';
+
+        list.forEach(function (text) {
+            var li = document.createElement('li');
+
+            li.textContent = text;
+            ul.appendChild(li);
+        });
+
+        target.appendChild(ul);
+    }
+
+    /*
+     * Mensagem geral (texto ou lista): [data-vitrine-message] da vitrine,
+     * Joomla.renderMessages, ou uma caixa criada no topo da vitrine, para
+     * o resultado de uma ação nunca sumir em silêncio.
+     */
     VitrineInstance.prototype._notify = function (text, type) {
-        if (!text) {
+        var list = (Array.isArray(text) ? text : [text]).map(str).filter(function (item) {
+            return item.trim() !== '';
+        });
+
+        if (!list.length) {
             return;
         }
 
         var box = this.el.querySelector('[data-vitrine-message]');
 
-        if (box) {
-            box.textContent = text;
-            box.hidden = false;
-            box.className = box.className.replace(/\balert-\w+\b/g, '').trim();
-            addClasses(box, 'alert ' + (type === 'error' ? 'alert-danger' : 'alert-success'));
-            box.setAttribute('role', type === 'error' ? 'alert' : 'status');
-
-            return;
-        }
-
-        if (window.Joomla && typeof window.Joomla.renderMessages === 'function') {
+        if (!box && window.Joomla && typeof window.Joomla.renderMessages === 'function') {
             var payload = {};
 
-            payload[type === 'error' ? 'error' : 'message'] = [text];
-            window.Joomla.renderMessages(payload);
+            payload[type === 'error' ? 'error' : 'message'] = list;
+
+            try {
+                window.Joomla.renderMessages(payload);
+
+                return;
+            } catch (e) {
+                logError('Joomla.renderMessages falhou; a mensagem vai na caixa da Vitrine.', e);
+            }
         }
+
+        if (!box) {
+            box = document.createElement('div');
+            box.setAttribute('data-vitrine-message', '');
+            box.setAttribute('data-vitrine-created', '');
+            box.className = 'vitrine-message';
+            this.el.insertBefore(box, this.el.firstChild);
+        }
+
+        fillMessages(box, list);
+        box.hidden = false;
+        box.className = box.className.split(/\s+/).filter(function (name) {
+            return name !== 'alert' && name.indexOf('alert-') !== 0;
+        }).join(' ');
+        addClasses(box, 'alert ' + (type === 'error' ? 'alert-danger' : 'alert-success'));
+        box.setAttribute('role', type === 'error' ? 'alert' : 'status');
     };
 
     // ------------------------------------------------------------------
@@ -2082,9 +2441,14 @@
             found.unshift(root);
         }
 
+        // Uma vitrine mal montada não impede as outras da página de iniciar.
         found.forEach(function (el) {
             if (!el.__vitrine) {
-                vitrineFor(el);
+                try {
+                    vitrineFor(el);
+                } catch (e) {
+                    logError('Não foi possível iniciar a vitrine', el, e);
+                }
             }
         });
     }

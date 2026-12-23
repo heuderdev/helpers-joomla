@@ -155,6 +155,8 @@ interface VitrineInstance<T = any> {
     reset(): Promise<VigiaResponse<T[]> | null>;
     /** Modos "more"/"infinite": soma a próxima página. */
     loadMore(): Promise<VigiaResponse<T[]> | null>;
+    /** Repete a última busca que falhou (no "carregar mais", a página que falhou). */
+    retry(): Promise<VigiaResponse<T[]> | null>;
     /** Parâmetros da próxima busca (page, limit, sort, direction, filtros, params). */
     params(): Record<string, any>;
     /** Esquece as páginas guardadas (ex.: depois de editar num modal). */
@@ -202,7 +204,8 @@ interface VitrineConfig {
     };
     messages?: Partial<Record<
         'error' | 'confirmBatch' | 'summary' | 'summaryEmpty' | 'previous' | 'next' | 'first' | 'last'
-        | 'slidePrevious' | 'slideNext' | 'pageOf' | 'goTo' | 'go' | 'loadMore' | 'allLoaded',
+        | 'slidePrevious' | 'slideNext' | 'pageOf' | 'goTo' | 'go' | 'loadMore' | 'allLoaded'
+        | 'retry' | 'client',
         string
     >>;
 }
