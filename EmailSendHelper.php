@@ -5,72 +5,65 @@ if (!defined('_JEXEC') && isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVE
     die('Acesso restrito.');
 }
 
-/*
- * Envio de e-mails sem dependências: SMTP nativo (Gmail, Outlook/Hotmail,
- * Office 365, Yahoo, Zoho, ElasticEmail SMTP, SendGrid, Brevo, Mailgun,
- * Mailtrap, Mailpit, Locaweb, Hostinger ou qualquer servidor), API HTTP
- * da ElasticEmail (v4), mail() do PHP, gravação em arquivo .eml e modo fake.
+/**
+ * Envio de e-mails sem dependências: SMTP nativo (Gmail, Outlook/Hotmail, Office 365, Yahoo, Zoho,
+ * ElasticEmail SMTP, SendGrid, Brevo, Mailgun, Mailtrap, Mailpit, Locaweb, Hostinger ou qualquer servidor),
+ * API HTTP da ElasticEmail (v4), mail() do PHP, gravação em arquivo .eml e modo fake.
  *
  * 1) Registre as conexões (uma vez, no bootstrap):
  *
- *   $config = require __DIR__ . '/config.php';
+ *     EmailSendHelper::register('elasticemail', $config['ELASTICEMAIL']);   // ['api_key' => '...']
+ *     EmailSendHelper::register('gmail', [
+ *         'username' => 'conta@gmail.com',
+ *         'password' => 'senha-de-app',       // myaccount.google.com/apppasswords
+ *         'from_name' => 'Minha Empresa',
+ *     ]);
+ *     EmailSendHelper::register('empresa', [  // qualquer servidor SMTP
+ *         'driver' => 'smtp', 'host' => 'smtp.empresa.com.br', 'port' => 587,
+ *         'encryption' => 'tls', 'username' => '...', 'password' => '...',
+ *     ]);
+ *     EmailSendHelper::setDefault('elasticemail');
  *
- *   EmailSendHelper::register('elasticemail', $config['ELASTICEMAIL']);   // ['api_key' => '...']
- *   EmailSendHelper::register('gmail', [
- *       'username' => 'conta@gmail.com',
- *       'password' => 'senha-de-app',       // myaccount.google.com/apppasswords
- *       'from_name' => 'Minha Empresa',
- *   ]);
- *   EmailSendHelper::register('hotmail', ['username' => 'conta@hotmail.com', 'password' => '...']);
- *   EmailSendHelper::register('empresa', [  // qualquer servidor SMTP
- *       'driver' => 'smtp', 'host' => 'smtp.empresa.com.br', 'port' => 587,
- *       'encryption' => 'tls', 'username' => '...', 'password' => '...',
- *   ]);
- *   EmailSendHelper::setDefault('elasticemail');
- *
- *   O nome da conexão (ou a chave 'provider') escolhe o provedor pronto:
- *   veja EmailSendHelper::providers(). A 1ª conexão registrada é a padrão.
+ * O nome da conexão (ou a chave 'provider') escolhe o provedor pronto: veja EmailSendHelper::providers().
+ * A 1ª conexão registrada é a padrão.
  *
  * 2) Envie (estilo fluente):
  *
- *   $r = EmailSendHelper::make()                 // conexão padrão
- *       ->to('cliente@x.com', 'Ana')
- *       ->cc('financeiro@x.com')
- *       ->bcc(['auditoria@x.com', 'Diretoria <dir@x.com>'])
- *       ->replyTo('suporte@empresa.com')
- *       ->subject('Pedido {{ pedido.numero }} confirmado')
- *       ->view('emails/pedido.php', ['pedido' => $pedido, 'cliente' => $cliente])
- *       ->layout('emails/layout.php')
- *       ->attach('/caminho/boleto.pdf')
- *       ->attach('/caminho/nf.xml', 'Nota Fiscal 123.xml')
- *       ->attachData($csv, 'relatorio.csv')
- *       ->embed(__DIR__ . '/logo.png', 'logo')  // no HTML: <img src="cid:logo">
- *       ->send();
+ *     $r = EmailSendHelper::make()                 // conexão padrão
+ *         ->to('cliente@x.com', 'Ana')
+ *         ->cc('financeiro@x.com')
+ *         ->bcc(['auditoria@x.com', 'Diretoria <dir@x.com>'])
+ *         ->replyTo('suporte@empresa.com')
+ *         ->subject('Pedido {{ pedido.numero }} confirmado')
+ *         ->view('emails/pedido.php', ['pedido' => $pedido, 'cliente' => $cliente])
+ *         ->layout('emails/layout.php')
+ *         ->attach('/caminho/boleto.pdf')
+ *         ->attachData($csv, 'relatorio.csv')
+ *         ->embed(__DIR__ . '/logo.png', 'logo')  // no HTML: <img src="cid:logo">
+ *         ->send();
  *
- *   if (!$r['success']) { echo $r['mensagem']; print_r($r['errors']); }
+ *     if (!$r['success']) { echo $r['mensagem']; print_r($r['errors']); }
  *
- *   Simples:   EmailSendHelper::make('gmail')->to('a@x.com')->subject('Oi')->text('Olá!')->send();
- *   Failover:  EmailSendHelper::make(['elasticemail', 'gmail'])->...->send();  // tenta na ordem
- *   Array:     EmailSendHelper::sendMail(['to' => ..., 'subject' => ..., 'html' => ..., 'attachments' => [...]], 'gmail');
- *   Exceção:   ->sendOrFail()  (lança RuntimeException em vez de devolver erro)
+ *     Simples:   EmailSendHelper::make('gmail')->to('a@x.com')->subject('Oi')->text('Olá!')->send();
+ *     Failover:  EmailSendHelper::make(['elasticemail', 'gmail'])->...->send();  // tenta na ordem
+ *     Array:     EmailSendHelper::sendMail(['to' => ..., 'subject' => ..., 'html' => ...], 'gmail');
+ *     Exceção:   ->sendOrFail()  (lança RuntimeException em vez de devolver erro)
  *
  * 3) Views e layout (.php):
  *
- *   A view recebe os dados como variáveis ($pedido, $cliente...) e $e()
- *   para escapar: <p>Olá, <?= $e($cliente->nome) ?></p>
- *   O layout recebe as mesmas variáveis e mais $content (ou $conteudo) com
- *   o HTML da view e $subject (ou $assunto):
- *       <html><body><header>...</header><?= $content ?><footer>...</footer></body></html>
- *   Arquivos .html usam {{ variavel }} (escapada), {!! variavel !!} (crua),
- *   filtros {{ total | money }}, {{ data | date }}; no layout .html: {!! content !!}.
- *   Caminho: absoluto, relativo ao diretório atual ou a setViewDirectory().
+ * A view recebe os dados como variáveis ($pedido, $cliente...) e $e() para escapar:
+ * <p>Olá, <?= $e($cliente->nome) ?></p>. O layout recebe as mesmas variáveis e mais $content (ou $conteudo)
+ * com o HTML da view e $subject (ou $assunto). Arquivos .html usam {{ variavel }} (escapada),
+ * {!! variavel !!} (crua), filtros {{ total | money }}, {{ data | date }}; no layout .html: {!! content !!}.
+ * Caminho: absoluto, relativo ao diretório atual ou a setViewDirectory().
  *
  * Assunto, html() e text() também aceitam {{ variavel }} com os dados de with()/view().
  *
- * Retorno: ['success', 'status', 'mensagem', 'data', 'errors']; data traz
+ * Retorno do envio: ['success', 'status', 'mensagem', 'data', 'errors']; data traz
  * connection, driver, message_id, to e (ElasticEmail) transaction_id.
+ *
+ * @see docs/email-send-helper.html
  */
-
 class EmailSendHelper
 {
     // ------------------------------------------------------------------
@@ -185,12 +178,20 @@ class EmailSendHelper
     // Conexões
     // ------------------------------------------------------------------
 
-    /*
-     * Chaves aceitas: driver (smtp|elasticemail|mail|log), provider, host,
-     * port, encryption (tls|ssl|none), username (user), password (pass),
-     * oauth_token (XOAUTH2), api_key (apikey), api_url, from_email (from),
-     * from_name, reply_to, envelope_from, timeout, verify_peer, helo,
-     * directory (driver log), max_size (bytes dos anexos), debug.
+    /**
+     * Registra uma conexão de e-mail pelo nome (a 1ª registrada vira a padrão).
+     *
+     * Chaves aceitas: driver (smtp|elasticemail|mail|log), provider, host, port, encryption (tls|ssl|none),
+     * username (user), password (pass), oauth_token (XOAUTH2), api_key (apikey), api_url, from_email (from),
+     * from_name, reply_to, envelope_from, timeout, verify_peer, helo, directory (driver log),
+     * max_size (bytes dos anexos), debug. O que for informado vence o provedor pronto.
+     *
+     * @param string $name Nome da conexão (também escolhe o provedor pronto: 'gmail', 'outlook'...).
+     * @param array<string, mixed> $config Configuração da conexão.
+     * @return void
+     * @throws InvalidArgumentException Se o nome for vazio, o driver for desconhecido ou faltar host/api_key.
+     *
+     * @example EmailSendHelper::register('gmail', ['username' => 'conta@gmail.com', 'password' => 'senha-de-app']);
      */
     public static function register(string $name, array $config = []): void
     {
@@ -238,8 +239,12 @@ class EmailSendHelper
         }
     }
 
-    /*
-     * Registra várias de uma vez: ['elasticemail' => [...], 'gmail' => [...]].
+    /**
+     * Registra várias conexões de uma vez: ['elasticemail' => [...], 'gmail' => [...]].
+     *
+     * @param array<string, array<string, mixed>> $connections Nome => configuração (veja register()).
+     * @return void
+     * @throws InvalidArgumentException Se alguma configuração for inválida.
      */
     public static function registerMany(array $connections): void
     {
@@ -248,6 +253,13 @@ class EmailSendHelper
         }
     }
 
+    /**
+     * Define a conexão padrão (usada quando o envio não indica uma).
+     *
+     * @param string $name Nome de uma conexão já registrada.
+     * @return void
+     * @throws InvalidArgumentException Se a conexão não estiver registrada.
+     */
     public static function setDefault(string $name): void
     {
         $key = strtolower($name);
@@ -259,16 +271,33 @@ class EmailSendHelper
         self::$default = $key;
     }
 
+    /**
+     * Nome da conexão padrão, ou null se nenhuma foi registrada.
+     *
+     * @return string|null
+     */
     public static function getDefault(): ?string
     {
         return self::$default;
     }
 
+    /**
+     * true se a conexão está registrada.
+     *
+     * @param string $name Nome da conexão.
+     * @return bool
+     */
     public static function has(string $name): bool
     {
         return isset(self::$connections[strtolower($name)]);
     }
 
+    /**
+     * Remove uma conexão (se era a padrão, a primeira restante vira a padrão).
+     *
+     * @param string $name Nome da conexão.
+     * @return void
+     */
     public static function forget(string $name): void
     {
         $key = strtolower($name);
@@ -279,8 +308,10 @@ class EmailSendHelper
         }
     }
 
-    /*
-     * Nomes registrados (sem as credenciais).
+    /**
+     * Conexões registradas (sem as credenciais).
+     *
+     * @return array<string, array{driver: string, host: string|null, default: bool}> Nome => dados públicos.
      */
     public static function connections(): array
     {
@@ -293,32 +324,45 @@ class EmailSendHelper
         return $list;
     }
 
-    /*
+    /**
      * Provedores prontos: nome => host/porta/criptografia.
+     *
+     * @return array<string, array<string, mixed>>
      */
     public static function providers(): array
     {
         return self::PROVIDERS;
     }
 
-    /*
+    /**
      * Pasta base das views/layouts (caminhos relativos procuram aqui).
+     *
+     * @param string|null $directory Pasta, ou null para limpar.
+     * @return void
      */
     public static function setViewDirectory(?string $directory): void
     {
         self::$viewDirectory = $directory === null ? null : rtrim($directory, '/\\');
     }
 
-    /*
+    /**
      * Layout aplicado a todo e-mail HTML (->layout(false) desliga em um envio).
+     *
+     * @param string|null|false $file Arquivo do layout; vazio/null desliga.
+     * @return void
      */
     public static function setDefaultLayout($file): void
     {
         self::$defaultLayout = $file ?: null;
     }
 
-    /*
+    /**
      * Modo de teste: nada sai; as mensagens montadas ficam em sent().
+     *
+     * Zera a lista de mensagens registradas a cada chamada.
+     *
+     * @param bool $fake true liga o modo de teste, false volta ao envio real.
+     * @return void
      */
     public static function fake(bool $fake = true): void
     {
@@ -326,14 +370,24 @@ class EmailSendHelper
         self::$sent = [];
     }
 
+    /**
+     * Mensagens registradas no modo de teste (veja fake()), já montadas como em build(), mais 'connection' e 'driver'.
+     *
+     * @return array<int, array<string, mixed>>
+     */
     public static function sent(): array
     {
         return self::$sent;
     }
 
-    /*
-     * Testa conexão e login SMTP sem enviar nada (útil para conferir a
-     * senha de app do Gmail/Outlook). Outros drivers só validam a config.
+    /**
+     * Testa conexão e login SMTP sem enviar nada (útil para conferir a senha de app do Gmail/Outlook).
+     *
+     * Outros drivers só validam a configuração. Não lança exceção.
+     *
+     * @param string|null $name Nome da conexão; null usa a padrão.
+     * @return array{success: bool, status: string, mensagem: string, data: array<string, mixed>, errors: array<string, string[]>}
+     *    data traz connection, driver e transcript (diálogo SMTP).
      */
     public static function testConnection(?string $name = null): array
     {
@@ -355,9 +409,14 @@ class EmailSendHelper
     // Criação da mensagem
     // ------------------------------------------------------------------
 
-    /*
-     * $connection: nome, lista de nomes (failover) ou array de config avulsa.
-     * $mail: mesmas chaves de fill().
+    /**
+     * Cria uma mensagem para montar de forma fluente e enviar.
+     *
+     * @param string|string[]|array<string, mixed>|null $connection Nome da conexão, lista de nomes (failover: tenta na ordem), array de configuração avulsa ou null para a padrão.
+     * @param array{to?: string|string[]|array<string, string>, cc?: string|string[]|array<string, string>, bcc?: string|string[]|array<string, string>, reply_to?: string|string[]|array<string, string>, from?: string|array{0: string, 1?: string|null}, subject?: string, html?: string, text?: string, view?: string, layout?: string|false|null, data?: array<string, mixed>, attachments?: array<int, string|array{path?: string, content?: string, name?: string, mime?: string|null}>, embeds?: array<int, string|array{path?: string, cid?: string|null}>, headers?: array<string, string>, priority?: int, connection?: string|string[]|array<string, mixed>|null} $mail Dados iniciais (as mesmas chaves de fill()).
+     * @return static
+     *
+     * @example EmailSendHelper::make('gmail')->to('a@x.com')->subject('Oi')->text('Olá!')->send();
      */
     public static function make($connection = null, array $mail = []): self
     {
@@ -367,18 +426,29 @@ class EmailSendHelper
         return $mail ? $message->fill($mail) : $message;
     }
 
-    /*
+    /**
      * Envio em uma linha a partir de um array (veja fill()).
+     *
+     * @param array{to?: string|string[]|array<string, string>, cc?: string|string[]|array<string, string>, bcc?: string|string[]|array<string, string>, reply_to?: string|string[]|array<string, string>, from?: string|array{0: string, 1?: string|null}, subject?: string, html?: string, text?: string, view?: string, layout?: string|false|null, data?: array<string, mixed>, attachments?: array<int, string|array{path?: string, content?: string, name?: string, mime?: string|null}>, embeds?: array<int, string|array{path?: string, cid?: string|null}>, headers?: array<string, string>, priority?: int, connection?: string|string[]|array<string, mixed>|null} $mail Dados do e-mail; a chave 'connection' escolhe a conexão se $connection for null.
+     * @param string|string[]|array<string, mixed>|null $connection Nome da conexão, lista (failover), configuração avulsa ou null para a padrão.
+     * @return array{success: bool, status: string, mensagem: string, data: array<string, mixed>, errors: array<string, string[]>}
+     *
+     * @example EmailSendHelper::sendMail(['to' => 'a@x.com', 'subject' => 'Oi', 'html' => '<p>Olá</p>'], 'gmail');
      */
     public static function sendMail(array $mail, $connection = null): array
     {
         return self::make($connection ?? ($mail['connection'] ?? null), $mail)->send();
     }
 
-    /*
-     * Chaves: to, cc, bcc, reply_to, from, subject, html, text, view,
-     * layout, data, attachments (caminhos, ['path','name','mime'] ou
-     * ['content','name','mime']), embeds (['path','cid']), headers, priority.
+    /**
+     * Preenche a mensagem a partir de um array.
+     *
+     * Chaves: to, cc, bcc, reply_to, from, subject, html, text, view, layout, data,
+     * attachments (caminhos, ['path','name','mime'] ou ['content','name','mime']),
+     * embeds (['path','cid']), headers, priority.
+     *
+     * @param array{to?: string|string[]|array<string, string>, cc?: string|string[]|array<string, string>, bcc?: string|string[]|array<string, string>, reply_to?: string|string[]|array<string, string>, from?: string|array{0: string, 1?: string|null}, subject?: string, html?: string, text?: string, view?: string, layout?: string|false|null, data?: array<string, mixed>, attachments?: array<int, string|array{path?: string, content?: string, name?: string, mime?: string|null}>, embeds?: array<int, string|array{path?: string, cid?: string|null}>, headers?: array<string, string>, priority?: int, connection?: string|string[]|array<string, mixed>|null} $mail
+     * @return static
      */
     public function fill(array $mail): self
     {
@@ -445,6 +515,12 @@ class EmailSendHelper
         return $this;
     }
 
+    /**
+     * Escolhe a conexão deste envio.
+     *
+     * @param string|string[]|array<string, mixed>|null $connection Nome, lista de nomes (failover), configuração avulsa ou null para a padrão.
+     * @return static
+     */
     public function via($connection): self
     {
         $this->connection = $connection;
@@ -452,30 +528,64 @@ class EmailSendHelper
         return $this;
     }
 
-    /*
-     * Endereços: 'a@x.com', 'a@x.com, b@x.com', 'Ana <a@x.com>',
-     * ['a@x.com', 'b@x.com'] ou ['a@x.com' => 'Ana'].
+    /**
+     * Adiciona destinatários.
+     *
+     * Endereços: 'a@x.com', 'a@x.com, b@x.com', 'Ana <a@x.com>', ['a@x.com', 'b@x.com'] ou ['a@x.com' => 'Ana'].
+     * E-mail inválido não lança aqui: o erro volta no send().
+     *
+     * @param string|string[]|array<string, string> $address Endereço(s).
+     * @param string|null $name Nome, quando $address é um único e-mail.
+     * @return static
      */
     public function to($address, ?string $name = null): self
     {
         return $this->addAddress('to', $address, $name);
     }
 
+    /**
+     * Adiciona destinatários em cópia (mesmos formatos de to()).
+     *
+     * @param string|string[]|array<string, string> $address Endereço(s).
+     * @param string|null $name Nome, quando $address é um único e-mail.
+     * @return static
+     */
     public function cc($address, ?string $name = null): self
     {
         return $this->addAddress('cc', $address, $name);
     }
 
+    /**
+     * Adiciona destinatários em cópia oculta (mesmos formatos de to()).
+     *
+     * @param string|string[]|array<string, string> $address Endereço(s).
+     * @param string|null $name Nome, quando $address é um único e-mail.
+     * @return static
+     */
     public function bcc($address, ?string $name = null): self
     {
         return $this->addAddress('bcc', $address, $name);
     }
 
+    /**
+     * Define o endereço de resposta (mesmos formatos de to()).
+     *
+     * @param string|string[]|array<string, string> $address Endereço(s).
+     * @param string|null $name Nome, quando $address é um único e-mail.
+     * @return static
+     */
     public function replyTo($address, ?string $name = null): self
     {
         return $this->addAddress('replyTo', $address, $name);
     }
 
+    /**
+     * Define o remetente (sem isso usa from_email da conexão ou o username, se for um e-mail).
+     *
+     * @param string $email E-mail do remetente.
+     * @param string|null $name Nome do remetente.
+     * @return static
+     */
     public function from(string $email, ?string $name = null): self
     {
         $this->from = [$email, (string) $name];
@@ -483,6 +593,12 @@ class EmailSendHelper
         return $this;
     }
 
+    /**
+     * Define o assunto. Aceita {{ variavel }} com os dados de with()/view().
+     *
+     * @param string $subject Assunto.
+     * @return static
+     */
     public function subject(string $subject): self
     {
         $this->subject = $subject;
@@ -490,6 +606,12 @@ class EmailSendHelper
         return $this;
     }
 
+    /**
+     * Define o corpo HTML. Aceita {{ variavel }} (escapada) e {!! variavel !!} (crua).
+     *
+     * @param string $html HTML do e-mail.
+     * @return static
+     */
     public function html(string $html): self
     {
         $this->html = $html;
@@ -497,6 +619,12 @@ class EmailSendHelper
         return $this;
     }
 
+    /**
+     * Define o corpo em texto puro (se faltar, é gerado a partir do HTML).
+     *
+     * @param string $text Texto do e-mail.
+     * @return static
+     */
     public function text(string $text): self
     {
         $this->text = $text;
@@ -504,8 +632,12 @@ class EmailSendHelper
         return $this;
     }
 
-    /*
+    /**
      * Corpo HTML a partir de um arquivo .php (variáveis) ou .html ({{ }}).
+     *
+     * @param string $file Arquivo da view (absoluto, relativo ou dentro de setViewDirectory()).
+     * @param array<string, mixed> $data Dados da view (somados aos de with()).
+     * @return static
      */
     public function view(string $file, array $data = []): self
     {
@@ -514,8 +646,11 @@ class EmailSendHelper
         return $this->with($data);
     }
 
-    /*
+    /**
      * Layout em volta do HTML; false desliga o layout padrão.
+     *
+     * @param string|false|null $file Arquivo do layout, ou false/vazio para não usar layout.
+     * @return static
      */
     public function layout($file): self
     {
@@ -525,6 +660,13 @@ class EmailSendHelper
         return $this;
     }
 
+    /**
+     * Define dados para a view, o assunto, o html e o text.
+     *
+     * @param string|array<string, mixed> $key Nome da variável, ou um array de variáveis.
+     * @param mixed $value Valor (ignorado quando $key é array).
+     * @return static
+     */
     public function with($key, $value = null): self
     {
         if (is_array($key)) {
@@ -536,6 +678,14 @@ class EmailSendHelper
         return $this;
     }
 
+    /**
+     * Anexa um arquivo do disco.
+     *
+     * @param string $path Caminho do arquivo.
+     * @param string|null $name Nome mostrado no anexo (padrão: nome do arquivo).
+     * @param string|null $mime Tipo MIME (padrão: detectado pela extensão).
+     * @return static
+     */
     public function attach(string $path, ?string $name = null, ?string $mime = null): self
     {
         $this->attachments[] = ['path' => $path, 'name' => $name, 'mime' => $mime];
@@ -543,8 +693,13 @@ class EmailSendHelper
         return $this;
     }
 
-    /*
+    /**
      * Anexo gerado em memória (PDF, CSV, XML...), sem arquivo em disco.
+     *
+     * @param string $content Conteúdo do anexo.
+     * @param string $name Nome do anexo.
+     * @param string|null $mime Tipo MIME (padrão: detectado pela extensão).
+     * @return static
      */
     public function attachData(string $content, string $name, ?string $mime = null): self
     {
@@ -553,8 +708,15 @@ class EmailSendHelper
         return $this;
     }
 
-    /*
+    /**
      * Anexa direto de $_FILES['campo'] (simples ou múltiplo: name="arquivos[]").
+     *
+     * Campo sem arquivo é ignorado; falha de upload volta como erro no send().
+     *
+     * @param array<string, mixed> $file Entrada de $_FILES.
+     * @return static
+     *
+     * @example EmailSendHelper::make()->attachUpload($_FILES['anexo'])
      */
     public function attachUpload(array $file): self
     {
@@ -586,9 +748,14 @@ class EmailSendHelper
         return $this->attach((string) $file['tmp_name'], (string) ($file['name'] ?? 'anexo'), null);
     }
 
-    /*
+    /**
      * Imagem embutida: no HTML use <img src="cid:SEU_CID">.
+     *
      * Sem $cid, usa o nome do arquivo sem extensão (logo.png => cid:logo).
+     *
+     * @param string $path Caminho da imagem.
+     * @param string|null $cid Identificador (só letras, números, ".", "_" e "-").
+     * @return static
      */
     public function embed(string $path, ?string $cid = null): self
     {
@@ -599,6 +766,13 @@ class EmailSendHelper
         return $this;
     }
 
+    /**
+     * Adiciona um cabeçalho personalizado.
+     *
+     * @param string $name Nome do cabeçalho (letras, números e "-").
+     * @param string $value Valor (vira uma linha só).
+     * @return static
+     */
     public function header(string $name, string $value): self
     {
         $this->headers[$name] = $value;
@@ -606,8 +780,11 @@ class EmailSendHelper
         return $this;
     }
 
-    /*
-     * 1 = alta, 3 = normal, 5 = baixa.
+    /**
+     * Prioridade da mensagem: 1 = alta, 3 = normal, 5 = baixa.
+     *
+     * @param int $priority De 1 a 5 (valores fora são ajustados).
+     * @return static
      */
     public function priority(int $priority): self
     {
@@ -616,8 +793,11 @@ class EmailSendHelper
         return $this;
     }
 
-    /*
+    /**
      * Cabeçalho List-Unsubscribe (Gmail/Yahoo exigem em envios em massa).
+     *
+     * @param string $urlOrMailto URL https, ou e-mail/mailto: para descadastro.
+     * @return static
      */
     public function unsubscribe(string $urlOrMailto): self
     {
@@ -638,6 +818,16 @@ class EmailSendHelper
     // Envio
     // ------------------------------------------------------------------
 
+    /**
+     * Envia a mensagem (tenta as conexões em ordem, no failover).
+     *
+     * Não lança exceção: erro de destinatário, anexo ou view volta em success false, e falha do provedor
+     * passa para a próxima conexão. data traz connection, driver, message_id e to (e 'tried' quando falha).
+     *
+     * @return array{success: bool, status: string, mensagem: string, data: array<string, mixed>, errors: array<string, string[]>}
+     *
+     * @example $r = EmailSendHelper::make()->to('a@x.com')->subject('Oi')->text('Olá!')->send(); if (!$r['success']) { echo $r['mensagem']; }
+     */
     public function send(): array
     {
         $errors = [];
@@ -698,8 +888,11 @@ class EmailSendHelper
         return self::result(false, 'Não foi possível enviar o e-mail.', $data, $errors);
     }
 
-    /*
+    /**
      * Igual a send(), mas lança RuntimeException em caso de falha.
+     *
+     * @return array{success: bool, status: string, mensagem: string, data: array<string, mixed>, errors: array<string, string[]>}
+     * @throws RuntimeException Com a mensagem e os detalhes dos erros.
      */
     public function sendOrFail(): array
     {
@@ -718,8 +911,13 @@ class EmailSendHelper
         return $result;
     }
 
-    /*
+    /**
      * HTML final (view + layout) para pré-visualizar no navegador.
+     *
+     * Sem HTML, devolve o texto dentro de <pre>.
+     *
+     * @return string
+     * @throws InvalidArgumentException Se a mensagem for inválida (sem destinatário, assunto ou conteúdo, view não encontrada...).
      */
     public function preview(): string
     {
@@ -728,8 +926,11 @@ class EmailSendHelper
         return $message['html'] !== '' ? $message['html'] : '<pre>' . htmlspecialchars($message['text'], ENT_QUOTES, 'UTF-8') . '</pre>';
     }
 
-    /*
+    /**
      * Mensagem completa em formato .eml (abre no Outlook/Thunderbird).
+     *
+     * @return string
+     * @throws InvalidArgumentException Se a mensagem for inválida.
      */
     public function toMime(): string
     {
@@ -739,9 +940,12 @@ class EmailSendHelper
         return self::headerLines($headers) . "\r\n" . $body;
     }
 
-    /*
-     * Monta a mensagem sem enviar: from, to, cc, bcc, reply_to, subject,
-     * html, text, attachments, embeds, headers, message_id.
+    /**
+     * Monta a mensagem sem enviar (valida destinatários, assunto, conteúdo, remetente e anexos).
+     *
+     * @param array<string, mixed> $config Configuração da conexão (from_email, from_name, reply_to, max_size...); vazio usa só o que a mensagem tem.
+     * @return array{from: array{0: string, 1: string}, to: array<string, string>, cc: array<string, string>, bcc: array<string, string>, reply_to: array<string, string>, subject: string, html: string, text: string, attachments: array<int, array{name: string, mime: string, content: string}>, embeds: array<int, array{name: string, mime: string, content: string, cid: string}>, headers: array<string, string>, message_id: string}
+     * @throws InvalidArgumentException Se faltar destinatário, assunto, conteúdo ou remetente, ou houver e-mail, anexo, cabeçalho ou view inválidos.
      */
     public function build(array $config = []): array
     {
@@ -844,10 +1048,17 @@ class EmailSendHelper
     // Renderização
     // ------------------------------------------------------------------
 
-    /*
-     * {{ var }} escapada (em HTML), {!! var !!} crua, caminho com ponto
-     * (pedido.cliente.nome) e filtros: money, number, date, datetime,
-     * upper, lower, nl2br. Variável ausente vira ''.
+    /**
+     * Substitui as variáveis de um texto.
+     *
+     * {{ var }} escapada (em HTML), {!! var !!} crua, caminho com ponto (pedido.cliente.nome) e filtros:
+     * money, number, date, datetime, upper, lower, nl2br. Variável ausente vira ''.
+     * Uma passada só: valor inserido nunca é reprocessado.
+     *
+     * @param string $template Texto com as variáveis.
+     * @param array<string, mixed> $data Valores disponíveis.
+     * @param bool $html true escapa para HTML; false deixa o texto puro.
+     * @return string
      */
     public static function renderString(string $template, array $data = [], bool $html = true): string
     {
@@ -876,9 +1087,13 @@ class EmailSendHelper
         );
     }
 
-    /*
-     * Renderiza um arquivo .php (dados viram variáveis, $e() escapa) ou
-     * qualquer outro (.html/.txt) com {{ }}.
+    /**
+     * Renderiza um arquivo .php (dados viram variáveis, $e() escapa) ou qualquer outro (.html/.txt) com {{ }}.
+     *
+     * @param string $file Arquivo da view (absoluto, relativo ou dentro de setViewDirectory(); extensão opcional).
+     * @param array<string, mixed> $data Dados da view.
+     * @return string
+     * @throws InvalidArgumentException Se a view não for encontrada.
      */
     public static function renderFile(string $file, array $data = []): string
     {
@@ -910,8 +1125,11 @@ class EmailSendHelper
         return $render($path, $data);
     }
 
-    /*
+    /**
      * Versão texto de um HTML (parte text/plain gerada automaticamente).
+     *
+     * @param string $html HTML de origem.
+     * @return string
      */
     public static function htmlToText(string $html): string
     {

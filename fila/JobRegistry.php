@@ -2,7 +2,7 @@
 
 defined('_JEXEC') or die;
 
-/*
+/**
  * Liga cada tipo de job à classe que o processa e à fila em que ele roda.
  *
  *     JobRegistry::register('importar_csv', JPATH_COMPONENT . '/jobs/ImportarCsvJob.php', 'ImportarCsvJob', 'imports');
@@ -11,13 +11,27 @@ defined('_JEXEC') or die;
  * Registre os jobs num único arquivo (ex.: components/com_seu/jobs/jobs.php)
  * e carregue esse arquivo tanto no componente (para o push saber a fila)
  * quanto no worker (opção --bootstrap).
+ *
+ * @see docs/fila-worker.html
+ * @see docs/guia-fila.html
  */
 class JobRegistry
 {
     private static $jobs = [];
 
-    /*
-     * $file pode ser null quando a classe já estiver carregada ou tiver autoload.
+    /**
+     * Registra um tipo de job.
+     *
+     * Registrar o mesmo tipo de novo substitui o registro.
+     *
+     * @param string $type Tipo do job (letras, números, "_", "." e "-"; até 150 caracteres).
+     * @param string|null $file Arquivo da classe (require_once na primeira execução); null se a classe já estiver carregada ou tiver autoload.
+     * @param string $class Classe que estende AbstractJob (aceita namespace).
+     * @param string $queue Fila do tipo (letras, números, "_", "." e "-"; até 100 caracteres).
+     * @return void
+     * @throws InvalidArgumentException Se tipo, classe ou fila forem inválidos.
+     *
+     * @example JobRegistry::register('importar_csv', JPATH_COMPONENT . '/jobs/ImportarCsvJob.php', 'ImportarCsvJob', 'imports');
      */
     public static function register($type, $file, $class, $queue = 'default')
     {
@@ -45,9 +59,12 @@ class JobRegistry
         ];
     }
 
-    /*
-     * Registra vários de uma vez:
-     * ['tipo' => ['file' => ..., 'class' => ..., 'queue' => ...], ...]
+    /**
+     * Registra vários tipos de uma vez.
+     *
+     * @param array<string, array{file?: string|null, class?: string, queue?: string}> $jobs Tipo => configuração.
+     * @return void
+     * @throws InvalidArgumentException Se algum tipo, classe ou fila forem inválidos.
      */
     public static function registerMany(array $jobs)
     {
@@ -61,28 +78,58 @@ class JobRegistry
         }
     }
 
+    /**
+     * true se o tipo está registrado.
+     *
+     * @param string $type Tipo do job.
+     * @return bool
+     */
     public static function has($type)
     {
         return isset(self::$jobs[(string) $type]);
     }
 
+    /**
+     * Remove o registro de um tipo.
+     *
+     * @param string $type Tipo do job.
+     * @return void
+     */
     public static function forget($type)
     {
         unset(self::$jobs[(string) $type]);
     }
 
+    /**
+     * Remove todos os registros.
+     *
+     * @return void
+     */
     public static function flush()
     {
         self::$jobs = [];
     }
 
+    /**
+     * Fila registrada para o tipo, ou null se o tipo não estiver registrado.
+     *
+     * @param string $type Tipo do job.
+     * @return string|null
+     */
     public static function getQueue($type)
     {
         return self::has($type) ? self::$jobs[$type]['queue'] : null;
     }
 
-    /*
+    /**
      * Cria a instância do job a partir da linha da fila.
+     *
+     * Carrega o arquivo registrado se a classe ainda não existir.
+     *
+     * @param stdClass $job Linha do job (QueueHelper::next()).
+     * @return AbstractJob
+     * @throws InvalidArgumentException Se o job for vazio ou sem tipo.
+     * @throws RuntimeException Se o tipo não estiver registrado, o arquivo ou a classe não existir, ou a classe não herdar AbstractJob.
      */
     public static function resolve($job)
     {
@@ -120,13 +167,21 @@ class JobRegistry
         return $instance;
     }
 
+    /**
+     * Todos os registros, indexados pelo tipo.
+     *
+     * @return array<string, array{file: string, class: string, queue: string}>
+     */
     public static function all()
     {
         return self::$jobs;
     }
 
-    /*
+    /**
      * Tipos registrados numa fila. '' ou 'all' devolve todos.
+     *
+     * @param string $queue Nome da fila.
+     * @return string[]
      */
     public static function typesByQueue($queue)
     {

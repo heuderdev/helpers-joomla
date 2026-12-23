@@ -2,31 +2,17 @@
 
 defined('_JEXEC') or die;
 
-/*
+/**
  * Laço do worker: reserva jobs, executa e registra o resultado.
  *
- * Normalmente roda pela linha de comando (fila/cli/queue-worker.php), mas
- * também pode ser chamado de um controller, de uma tarefa agendada do
- * Joomla ou de qualquer script:
+ * Normalmente roda pela linha de comando (fila/cli/queue-worker.php), mas também pode ser
+ * chamado de um controller, de uma tarefa agendada do Joomla ou de qualquer script:
  *
  *     $resumo = QueueWorker::run([
  *         'queue' => 'imports',
  *         'max_time' => 50,
  *         'stop_when_empty' => true,
  *     ]);
- *
- * Opções:
- *   queue            fila a consumir; 'all' (padrão) consome todas
- *   types            tipos aceitos; padrão: os registrados no JobRegistry para a fila
- *   once             processa no máximo um job e sai
- *   stop_when_empty  sai quando não houver job disponível
- *   max_jobs         sai depois de N jobs (0 = sem limite)
- *   max_time         sai depois de N segundos (0 = sem limite); o job em andamento termina antes
- *   memory_mb        sai quando o uso de memória passar de N MB (padrão 256; 0 = sem limite)
- *   sleep            segundos de espera quando a fila está vazia (padrão 3)
- *   release_expired  recupera jobs de workers mortos ao iniciar e a cada minuto (padrão true)
- *   output           callable que recebe cada mensagem (ex.: function ($m) { echo $m, PHP_EOL; })
- *   started_by       identificação do worker gravada no job (padrão host:pid)
  *
  * Proteções:
  *   - handle() que lança exceção vira fail() com a mensagem;
@@ -35,6 +21,9 @@ defined('_JEXEC') or die;
  *     vira fail() pelo shutdown handler, em vez de deixar o job travado;
  *   - SIGTERM/SIGINT (com a extensão pcntl) terminam o job atual e então
  *     encerram; um segundo sinal encerra na hora.
+ *
+ * @see docs/fila-worker.html
+ * @see docs/guia-fila.html
  */
 class QueueWorker
 {
@@ -48,6 +37,23 @@ class QueueWorker
 
     private static $output = null;
 
+    /**
+     * Roda o laço do worker até um critério de parada e devolve o resumo.
+     *
+     * Opções: 'queue' (fila a consumir; 'all' padrão), 'types' (tipos aceitos; padrão: os do JobRegistry para a fila),
+     * 'once' (processa no máximo um job e sai), 'stop_when_empty' (sai quando não houver job),
+     * 'max_jobs' (sai depois de N jobs; 0 = sem limite), 'max_time' (sai depois de N segundos; 0 = sem limite;
+     * o job em andamento termina antes), 'memory_mb' (sai acima de N MB; padrão 256; 0 = sem limite),
+     * 'sleep' (segundos de espera com a fila vazia; padrão 3), 'release_expired' (recupera jobs de workers
+     * mortos ao iniciar e a cada minuto; padrão true), 'output' (callable que recebe cada mensagem),
+     * 'started_by' (identificação gravada no job; padrão host:pid).
+     *
+     * @param array{queue?: string, types?: string[]|null, once?: bool, stop_when_empty?: bool, max_jobs?: int, max_time?: int, memory_mb?: int, sleep?: int, release_expired?: bool, output?: callable(string): mixed|null, started_by?: string|null} $options
+     * @return array{processados: int, concluidos: int, liberados: int, falhas: int, cancelados: int, recuperados: int, motivo: string, segundos: int|float}
+     *    'motivo' diz por que parou ('fila vazia', 'limite de jobs', 'limite de tempo', 'limite de memória', 'sinal de parada', 'once'...).
+     *
+     * @example $resumo = QueueWorker::run(['queue' => 'imports', 'max_time' => 50, 'stop_when_empty' => true]);
+     */
     public static function run(array $options = [])
     {
         $options = array_merge([
@@ -153,9 +159,13 @@ class QueueWorker
         return $resumo;
     }
 
-    /*
-     * Executa um job já reservado. Devolve a chave do resumo:
-     * concluidos, liberados, falhas ou cancelados.
+    /**
+     * Executa um job já reservado (QueueHelper::next()).
+     *
+     * Chama o handle() do job registrado e, conforme o fim dele, conclui ou registra a falha.
+     *
+     * @param stdClass $job Linha do job reservado, com lock_token.
+     * @return string Chave do resumo: 'concluidos', 'liberados', 'falhas' ou 'cancelados'.
      */
     public static function processar($job)
     {
@@ -213,15 +223,21 @@ class QueueWorker
         return $situacao;
     }
 
-    /*
-     * Pede para o worker parar depois do job atual. Também é o que
-     * SIGTERM/SIGINT fazem.
+    /**
+     * Pede para o worker parar depois do job atual. Também é o que SIGTERM/SIGINT fazem.
+     *
+     * @return void
      */
     public static function requestStop()
     {
         self::$pararSolicitado = true;
     }
 
+    /**
+     * true se houve pedido para o worker parar (requestStop() ou sinal).
+     *
+     * @return bool
+     */
     public static function stopRequested()
     {
         if (function_exists('pcntl_signal_dispatch')) {
@@ -231,10 +247,13 @@ class QueueWorker
         return self::$pararSolicitado;
     }
 
-    /*
-     * Chamado pelo PHP ao terminar o processo. Se havia job em execução,
-     * o processo morreu no meio dele (erro fatal, timeout, exit): registra
-     * a falha para o job não ficar preso até o lock expirar.
+    /**
+     * Chamado pelo PHP ao terminar o processo (shutdown handler registrado por run()).
+     *
+     * Se havia job em execução, o processo morreu no meio dele (erro fatal, timeout, exit): registra
+     * a falha para o job não ficar preso até o lock expirar. Não chame diretamente.
+     *
+     * @return void
      */
     public static function aoTerminar()
     {
