@@ -1,0 +1,8 @@
+test/**
+scripts/**
+ts-plugin/**
+*.vsix
+.vscode/**
+.gitignore
+.npmrc
+**/*.map

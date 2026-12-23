@@ -210,6 +210,9 @@ interface VitrineConfig {
     >>;
 }
 
+/** Formatos prontos (data-format, Vitrine.formats.format). Formatos de Vitrine.formats.add também valem. */
+type VitrineFormatName = 'text' | 'money' | 'number' | 'integer' | 'date' | 'datetime' | 'boolean' | 'cpf_cnpj' | 'phone' | (string & {});
+
 declare const Vitrine: {
     version: string;
     config(options?: VitrineConfig): VitrineConfig;
@@ -226,7 +229,7 @@ declare const Vitrine: {
         /** Formato novo para data-format="nome". */
         add(name: string, fn: (valor: any, item?: any) => string): void;
         /** Formata um valor: money, number, integer, date, datetime, boolean, cpf_cnpj, phone... */
-        format(value: any, name: string, item?: any): string;
+        format(value: any, name: VitrineFormatName, item?: any): string;
     };
     utils: {
         /** Troca {campo} por valores do item (codificados para URL). */

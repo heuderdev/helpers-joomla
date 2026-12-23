@@ -1,0 +1,5 @@
+node_modules/
+*.vsix
+# gerados por `npm run build` a partir de ../types
+data/api.json
+ts-plugin/types/

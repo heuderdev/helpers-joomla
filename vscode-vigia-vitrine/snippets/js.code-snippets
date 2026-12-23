@@ -1,0 +1,96 @@
+{
+  "Vigia.form": {
+    "prefix": "vigia.form",
+    "description": "Instância do Vigia com opções e callbacks",
+    "body": [
+      "const ${1:vigia} = Vigia.form('${2:#form-cliente}', {",
+      "\trules: {",
+      "\t\t${3:email}: '${4:required|email}'",
+      "\t},",
+      "\tonSuccess(detalhe, vigia) {",
+      "\t\t$0",
+      "\t}",
+      "});"
+    ]
+  },
+  "Vigia.http.post": {
+    "prefix": [
+      "vigia.http.post",
+      "vigia.post"
+    ],
+    "description": "POST com token CSRF e tratamento do VigiaError",
+    "body": [
+      "try {",
+      "\tconst resposta = await Vigia.http.post('${1:index.php?option=com_loja&task=x.salvar&format=json}', { ${2:id: 1} });",
+      "\t$0",
+      "} catch (erro) {",
+      "\tif (erro.isValidation) {",
+      "\t\tconsole.warn(erro.errors);",
+      "\t} else if (!erro.isCancel) {",
+      "\t\talert(erro.message);",
+      "\t}",
+      "}"
+    ]
+  },
+  "Vigia.http.get": {
+    "prefix": [
+      "vigia.http.get",
+      "vigia.get"
+    ],
+    "description": "GET com resposta normalizada",
+    "body": [
+      "const ${1:resposta} = await Vigia.http.get('${2:index.php?option=com_loja&task=x.listar&format=json}', { ${3:page: 1} });",
+      "$0"
+    ]
+  },
+  "Vigia.validate": {
+    "prefix": "vigia.validate",
+    "description": "Valida dados sem formulário",
+    "body": [
+      "const ${1:resultado} = await Vigia.validate(${2:dados}, {",
+      "\t${3:email}: '${4:required|email}'",
+      "});",
+      "if (!${1}.valid) {",
+      "\t$0",
+      "}"
+    ]
+  },
+  "Vigia.rules.add": {
+    "prefix": "vigia.rules.add",
+    "description": "Regra de validação própria",
+    "body": [
+      "// data-rules=\"required|${1:multiplo}:5\"",
+      "Vigia.rules.add('${1}', function (valor, params, contexto) {",
+      "\treturn ${2:Number(valor) % Number(params[0]) === 0} || '${3:O campo :field deve ser múltiplo de }' + params[0] + '.';",
+      "});"
+    ]
+  },
+  "Vitrine.create": {
+    "prefix": [
+      "vitrine.create",
+      "vitrine.of"
+    ],
+    "description": "Instância da Vitrine com transform e ações próprias",
+    "body": [
+      "const ${1:lista} = Vitrine.create('${2:#pedidos}', {",
+      "\ttransform(item) {",
+      "\t\treturn { ...item, ${3:pago: item.status === 'pago'} };",
+      "\t},",
+      "\tactions: {",
+      "\t\t${4:editar}(item, vitrine) {",
+      "\t\t\t$0",
+      "\t\t}",
+      "\t}",
+      "});"
+    ]
+  },
+  "Vitrine.formats.add": {
+    "prefix": "vitrine.formats.add",
+    "description": "Formato próprio para data-format",
+    "body": [
+      "Vitrine.formats.add('${1:status}', function (valor, item) {",
+      "\treturn ${2:valor === 'pago' ? 'Pago' : 'Em aberto'};",
+      "});"
+    ]
+  }
+}

@@ -297,13 +297,48 @@ interface VigiaHttp {
     toError(error: any): VigiaError;
 }
 
+/** Nomes das máscaras prontas (data-mask, x-mask, Vigia.mask). Máscaras de Vigia.mask.add também valem. */
+type VigiaMaskName =
+    | 'cpf'
+    | 'cnpj'
+    | 'cpf_cnpj'
+    | 'phone'
+    | 'telefone'
+    | 'celular'
+    | 'fixo'
+    | 'cep'
+    | 'date'
+    | 'data'
+    | 'time'
+    | 'hora'
+    | 'time_seconds'
+    | 'datetime'
+    | 'money'
+    | 'moeda'
+    | 'dinheiro'
+    | 'decimal'
+    | 'integer'
+    | 'inteiro'
+    | 'percent'
+    | 'placa'
+    | 'credit_card'
+    | 'cartao'
+    | 'validade_cartao'
+    | 'pis'
+    | 'cnh'
+    | 'uuid'
+    | 'uppercase'
+    | 'lowercase'
+    | 'digits'
+    | (string & {});
+
 /** Vigia.mask(el, 'cpf') aplica ou troca a máscara de um campo. */
 interface VigiaMask {
-    (el: Element, mask: string, options?: { decimals?: number; prefix?: string; suffix?: string; thousands?: string; negative?: boolean }): void;
+    (el: Element, mask: VigiaMaskName, options?: { decimals?: number; prefix?: string; suffix?: string; thousands?: string; negative?: boolean }): void;
     /** Vigia.mask.format('11222333000181', 'cnpj') -> '11.222.333/0001-81' */
-    format(value: string | number, mask: string, options?: Record<string, any>): string;
+    format(value: string | number, mask: VigiaMaskName, options?: Record<string, any>): string;
     /** Vigia.mask.unmask('R$ 1.234,56', 'money') -> '1234.56' */
-    unmask(value: string, mask: string, options?: Record<string, any>): string;
+    unmask(value: string, mask: VigiaMaskName, options?: Record<string, any>): string;
     /** Máscara nova: padrão ('9999-99'), objeto ({ pattern, uppercase }) ou função que devolve o padrão. */
     add(name: string, spec: string | { pattern: string; uppercase?: boolean; lowercase?: boolean } | ((digitado: string) => string)): void;
     masks: Record<string, any>;

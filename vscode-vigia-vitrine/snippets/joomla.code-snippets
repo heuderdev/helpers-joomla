@@ -1,0 +1,16 @@
+{
+  "Vigia/Vitrine: carregar scripts (Joomla)": {
+    "prefix": [
+      "vigia-scripts",
+      "vitrine-scripts"
+    ],
+    "description": "JHtml::_ do axios, Vigia.js e Vitrine.js",
+    "body": [
+      "JHtml::_('script', 'https://cdnjs.cloudflare.com/ajax/libs/axios/1.7.7/axios.min.js');",
+      "JHtml::_('script', '${1:com_loja}/vigia.js', array('relative' => true, 'version' => 'auto'));",
+      "JHtml::_('stylesheet', '${1}/vigia.css', array('relative' => true, 'version' => 'auto'));",
+      "${2:JHtml::_('script', '${1}/vitrine.js', array('relative' => true, 'version' => 'auto'));",
+      "JHtml::_('stylesheet', '${1}/vitrine.css', array('relative' => true, 'version' => 'auto'));}"
+    ]
+  }
+}

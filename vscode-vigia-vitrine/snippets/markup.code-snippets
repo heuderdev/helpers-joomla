@@ -1,0 +1,136 @@
+{
+  "Vigia: formulário": {
+    "prefix": [
+      "vigia-form",
+      "form-vigia"
+    ],
+    "description": "Formulário com Vigia.js (validação no navegador + envio AJAX com token)",
+    "body": [
+      "<form id=\"${1:form-cliente}\" data-vigia action=\"${2:index.php?option=com_${3:loja}&task=${4:cliente.salvar}&format=json}\" method=\"post\">",
+      "\t<div data-vigia-message></div>",
+      "",
+      "\t<div class=\"mb-3\">",
+      "\t\t<label for=\"${5:nome}\" class=\"form-label\">${6:Nome}</label>",
+      "\t\t<input id=\"${5}\" name=\"${5}\" class=\"form-control\" data-rules=\"${7:required|min_length:3}\">",
+      "\t</div>",
+      "\t$0",
+      "",
+      "\t${8:<?php echo JHtml::_('form.token'); ?>}",
+      "\t<button type=\"submit\" class=\"btn btn-primary\" data-loading-text=\"${9:Salvando…}\">${10:Salvar}</button>",
+      "</form>"
+    ]
+  },
+  "Vigia: campo": {
+    "prefix": [
+      "vigia-campo",
+      "vigia-input"
+    ],
+    "description": "Campo com rótulo, regras e máscara",
+    "body": [
+      "<div class=\"mb-3\">",
+      "\t<label for=\"${1:cpf}\" class=\"form-label\">${2:CPF}</label>",
+      "\t<input id=\"${1}\" name=\"${1}\" class=\"form-control\" data-mask=\"${3|cpf,cnpj,cpf_cnpj,phone,cep,date,time,datetime,money,decimal,integer,percent,placa|}\" data-rules=\"${4:required|cpf}\">",
+      "</div>"
+    ]
+  },
+  "Vigia: dinheiro": {
+    "prefix": "vigia-money",
+    "description": "Campo de valor em reais enviado sem máscara (1234.56)",
+    "body": [
+      "<input name=\"${1:valor}\" class=\"form-control\" data-mask=\"money\" data-unmask data-rules=\"${2:required|numeric|min:0.01}\">"
+    ]
+  },
+  "Vigia: Alpine": {
+    "prefix": [
+      "vigia-alpine",
+      "x-data-vigia"
+    ],
+    "description": "Formulário com o componente Alpine vigia()",
+    "body": [
+      "<form x-data=\"vigia({ rules: { ${1:email}: '${2:required|email}' }, render: false })\"",
+      "      action=\"${3:index.php?option=com_loja&task=newsletter.assinar&format=json}\" method=\"post\">",
+      "",
+      "\t<input name=\"${1}\" class=\"form-control\" :class=\"{ 'is-invalid': hasError('${1}') }\">",
+      "\t<div class=\"invalid-feedback\" x-text=\"error('${1}')\"></div>",
+      "\t$0",
+      "",
+      "\t<button :disabled=\"loading\" x-text=\"loading ? 'Enviando…' : '${4:Enviar}'\"></button>",
+      "\t<p x-show=\"message\" x-text=\"message\" :class=\"messageType === 'error' ? 'text-danger' : 'text-success'\"></p>",
+      "",
+      "\t${5:<?php echo JHtml::_('form.token'); ?>}",
+      "</form>"
+    ]
+  },
+  "Vigia: upload com progresso": {
+    "prefix": "vigia-upload",
+    "description": "Campo de arquivo com regras e barra de progresso",
+    "body": [
+      "<input type=\"file\" name=\"${1:contrato}\" class=\"form-control\" data-rules=\"${2:required|file_size:5M|file_extension:pdf}\">",
+      "<progress data-vigia-progress max=\"100\" value=\"0\" hidden></progress>"
+    ]
+  },
+  "Vitrine: listagem": {
+    "prefix": [
+      "vitrine",
+      "vitrine-lista"
+    ],
+    "description": "Listagem paginada com filtros, ordenação, seleção e ações (Vitrine.js)",
+    "body": [
+      "<div id=\"${1:pedidos}\" data-vitrine=\"${2:index.php?option=com_loja&task=pedidos.listar&format=json}\"",
+      "     data-vitrine-limit=\"${3:20}\" data-vitrine-sort=\"${4:created_at}\" data-vitrine-direction=\"${5|DESC,ASC|}\">",
+      "",
+      "\t<div data-vitrine-message hidden></div>",
+      "",
+      "\t<form data-vitrine-filters class=\"row g-2 mb-3\">",
+      "\t\t<div class=\"col\"><input type=\"search\" name=\"busca\" class=\"form-control\" placeholder=\"Buscar…\"></div>",
+      "\t\t<div class=\"col-auto\"><button type=\"button\" class=\"btn btn-link\" data-vitrine-reset>Limpar filtros</button></div>",
+      "\t</form>",
+      "",
+      "\t<table class=\"table\">",
+      "\t\t<thead>",
+      "\t\t\t<tr>",
+      "\t\t\t\t<th data-sort=\"id\">#</th>",
+      "\t\t\t\t<th data-sort=\"${6:cliente}\">${7:Cliente}</th>",
+      "\t\t\t\t<th></th>",
+      "\t\t\t</tr>",
+      "\t\t</thead>",
+      "\t\t<tbody data-vitrine-items></tbody>",
+      "\t</table>",
+      "",
+      "\t<template data-vitrine-template>",
+      "\t\t<tr>",
+      "\t\t\t<td data-field=\"id\"></td>",
+      "\t\t\t<td data-field=\"${6}\"></td>",
+      "\t\t\t<td>$0</td>",
+      "\t\t</tr>",
+      "\t</template>",
+      "",
+      "\t<div data-vitrine-empty hidden>Nenhum registro encontrado.</div>",
+      "\t<div data-vitrine-error hidden><span data-vitrine-error-message></span> <button type=\"button\" data-vitrine-retry>Tentar de novo</button></div>",
+      "\t<p data-vitrine-summary></p>",
+      "\t<nav data-vitrine-pagination=\"${8|numbers,jpaginate,more,infinite|}\"></nav>",
+      "</div>"
+    ]
+  },
+  "Vitrine: ação da linha": {
+    "prefix": "vitrine-acao",
+    "description": "Botão de ação numa linha do template",
+    "body": [
+      "<button type=\"button\" class=\"btn btn-sm btn-outline-${1|danger,primary,secondary|}\" data-action=\"${2:excluir}\"",
+      "        data-url=\"${3:index.php?option=com_loja&task=pedidos.excluir&id={id}&format=json}\"",
+      "        data-confirm=\"${4:Excluir o registro #{id}?}\">${5:Excluir}</button>"
+    ]
+  },
+  "Vitrine: ação em lote": {
+    "prefix": "vitrine-lote",
+    "description": "Barra de ações em lote com os selecionados",
+    "body": [
+      "<div data-vitrine-batch hidden class=\"mb-2\">",
+      "\t<span data-vitrine-selected-count></span> selecionado(s)",
+      "\t<button type=\"button\" class=\"btn btn-sm btn-danger\" data-batch-action=\"${1:excluir}\"",
+      "\t        data-url=\"${2:index.php?option=com_loja&task=pedidos.excluirLote&format=json}\"",
+      "\t        data-confirm=\"${3:Excluir :count registros?}\">${4:Excluir}</button>",
+      "</div>"
+    ]
+  }
+}

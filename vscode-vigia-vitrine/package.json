@@ -1,0 +1,125 @@
+{
+  "name": "vigia-vitrine-intellisense",
+  "displayName": "Vigia.js & Vitrine.js IntelliSense",
+  "description": "Autocompletar, documentação ao passar o mouse e snippets do Vigia.js (formulários) e do Vitrine.js (listagens) dos helpers Joomla: API JS, opções, atributos data-*, regras, máscaras, formatos e eventos, em HTML, PHP e JS.",
+  "version": "1.0.0",
+  "publisher": "helpers-joomla",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets"
+  ],
+  "keywords": [
+    "vigia",
+    "vitrine",
+    "joomla",
+    "validation",
+    "autocomplete"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:html",
+    "onLanguage:php",
+    "onLanguage:blade",
+    "onLanguage:javascript",
+    "onLanguage:typescript",
+    "onLanguage:javascriptreact",
+    "onLanguage:typescriptreact"
+  ],
+  "contributes": {
+    "typescriptServerPlugins": [
+      {
+        "name": "vigia-vitrine-ts-plugin",
+        "enableForWorkspaceTypeScriptVersions": true
+      }
+    ],
+    "configuration": {
+      "title": "Vigia.js & Vitrine.js",
+      "properties": {
+        "vigiaVitrine.typescriptPlugin.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Injeta os tipos de Vigia e Vitrine em todo arquivo .js/.ts (autocompletar sem jsconfig nem /// <reference>). Projetos que já têm vigia.d.ts/vitrine.d.ts não recebem uma segunda cópia."
+        },
+        "vigiaVitrine.languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "html",
+            "php",
+            "blade"
+          ],
+          "description": "Linguagens com autocompletar de atributos data-* e de JS dentro de <script> e de atributos do Alpine."
+        },
+        "vigiaVitrine.ruleStringsInJs": {
+          "type": "boolean",
+          "default": true,
+          "description": "Sugere regras ('required|cpf|…') dentro de textos em arquivos .js/.ts."
+        },
+        "vigiaVitrine.docsBaseUrl": {
+          "type": "string",
+          "default": "",
+          "description": "URL da pasta docs/ publicada (ex.: https://meusite.com/helpers/docs/). Com ela, a documentação ao passar o mouse ganha um link para a seção certa."
+        }
+      }
+    },
+    "snippets": [
+      {
+        "language": "html",
+        "path": "./snippets/markup.code-snippets"
+      },
+      {
+        "language": "php",
+        "path": "./snippets/markup.code-snippets"
+      },
+      {
+        "language": "blade",
+        "path": "./snippets/markup.code-snippets"
+      },
+      {
+        "language": "php",
+        "path": "./snippets/joomla.code-snippets"
+      },
+      {
+        "language": "html",
+        "path": "./snippets/js.code-snippets"
+      },
+      {
+        "language": "php",
+        "path": "./snippets/js.code-snippets"
+      },
+      {
+        "language": "blade",
+        "path": "./snippets/js.code-snippets"
+      },
+      {
+        "language": "javascript",
+        "path": "./snippets/js.code-snippets"
+      },
+      {
+        "language": "typescript",
+        "path": "./snippets/js.code-snippets"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "pretest": "node scripts/build.js",
+    "test": "node --test test/*.test.js",
+    "package": "npm test && vsce package --skip-license --allow-missing-repository",
+    "test:vscode": "node scripts/test-vscode.js"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.0.0",
+    "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "vigia-vitrine-ts-plugin": "file:./ts-plugin"
+  }
+}
