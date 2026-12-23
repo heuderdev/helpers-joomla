@@ -30,6 +30,14 @@ code --install-extension vigia-vitrine-intellisense-1.0.0.vsix
 
 Ou, no VS Code: **Extensões → … → Instalar do VSIX**.
 
+No **Cursor** (testado no 3.35), é o mesmo `.vsix`:
+
+```bash
+cursor --install-extension vigia-vitrine-intellisense-1.0.0.vsix
+```
+
+Ou pela paleta de comandos: **Extensions: Install from VSIX…**.
+
 Para desenvolver: abra a pasta `vscode-vigia-vitrine`, rode `npm run build` e aperte **F5** (Extension Development Host).
 
 ## Configurações
@@ -52,5 +60,5 @@ Para desenvolver: abra a pasta `vscode-vigia-vitrine`, rode `npm run build` e ap
 
 1. Atualize `types/vigia.d.ts` / `types/vitrine.d.ts` (API JS) e, se mudou atributo, regra, máscara ou formato, `src/catalog.js`.
 2. `npm test` (refaz o build e roda os testes do motor e de um tsserver real).
-   `npm run test:vscode` roda a extensão num VS Code de verdade (perfil temporário; abre uma janela por alguns segundos).
+   `npm run test:vscode` e `npm run test:cursor` rodam a extensão num VS Code / Cursor de verdade, em `.php`, `.html` e `.js` (perfil temporário; abre uma janela por alguns segundos).
 3. `npm run package` e reinstale o `.vsix`.

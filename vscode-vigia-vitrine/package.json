@@ -113,7 +113,8 @@
     "pretest": "node scripts/build.js",
     "test": "node --test test/*.test.js",
     "package": "npm test && vsce package --skip-license --allow-missing-repository",
-    "test:vscode": "node scripts/test-vscode.js"
+    "test:vscode": "node scripts/test-vscode.js code",
+    "test:cursor": "node scripts/test-vscode.js cursor"
   },
   "devDependencies": {
     "@vscode/vsce": "^3.0.0",

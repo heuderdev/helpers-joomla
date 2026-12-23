@@ -65,20 +65,50 @@ async function run() {
     check('extensão ativa', extension && extension.isActive);
 
     // Completa na posição de cada marcador /*X*/.
-    const at = async (marker) => {
-        const offset = php.getText().indexOf(marker);
-        const list = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', php.uri, php.positionAt(offset));
+    const labelsAt = async (doc, marker) => {
+        const offset = doc.getText().indexOf(marker);
+        const list = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', doc.uri, doc.positionAt(offset));
         return list.items.map((item) => (typeof item.label === 'string' ? item.label : item.label.label));
     };
+    const hoverText = async (doc, needle) => {
+        const hovers = await vscode.commands.executeCommand('vscode.executeHoverProvider', doc.uri, doc.positionAt(doc.getText().indexOf(needle) + 3));
+        return hovers.map((h) => h.contents.map((c) => c.value || c).join('\n')).join('\n');
+    };
 
-    check('PHP: regras em data-rules', (await at('/*R*/')).includes('cpf'));
-    check('PHP: máscaras em data-mask', (await at('/*M*/')).includes('cpf_cnpj'));
-    check('PHP: atributos data-vigia-*', (await at('/*A*/')).includes('data-vigia-validate-on'));
-    check('PHP: membros de Vigia.http no <script>', (await at('/*H*/')).includes('post'));
-    check('PHP: instância inferida no <script>', (await at('/*I*/')).includes('showErrors'));
+    check('PHP: linguagem do arquivo é php (' + php.languageId + ')', php.languageId === 'php');
+    check('PHP: regras em data-rules', (await labelsAt(php, '/*R*/')).includes('cpf'));
+    check('PHP: máscaras em data-mask', (await labelsAt(php, '/*M*/')).includes('cpf_cnpj'));
+    check('PHP: atributos data-vigia-*', (await labelsAt(php, '/*A*/')).includes('data-vigia-validate-on'));
+    check('PHP: membros de Vigia.http no <script>', (await labelsAt(php, '/*H*/')).includes('post'));
+    check('PHP: instância inferida no <script>', (await labelsAt(php, '/*I*/')).includes('showErrors'));
+    check('PHP: documentação ao passar o mouse', /Ativa o Vigia/.test(await hoverText(php, 'data-vigia ')));
 
-    const hovers = await vscode.commands.executeCommand('vscode.executeHoverProvider', php.uri, php.positionAt(php.getText().indexOf('data-vigia ') + 3));
-    check('PHP: documentação ao passar o mouse', hovers.some((h) => h.contents.some((c) => /Ativa o Vigia/.test(c.value || c))));
+    // HTML puro: lista da Vitrine, Alpine e <script>
+    const htmlFile = path.join(dir, 'lista.html');
+    fs.writeFileSync(htmlFile, [
+        '<!DOCTYPE html>',
+        '<div id="pedidos" data-vitrine="/api/pedidos" data-vitrine-pagination="/*P*/">',
+        '  <tbody data-vitrine-items></tbody>',
+        '  <template data-vitrine-template><td data-field="total" data-format="/*F*/"></td></template>',
+        '</div>',
+        '<form x-data="vigia({ /*X*/ })" data-vi/*A*/>',
+        '  <input name="cpf" data-rules="required|/*R*/">',
+        '</form>',
+        '<script>',
+        'const lista = Vitrine.create(\'#pedidos\');',
+        'lista./*L*/;',
+        '</script>'
+    ].join('\n'));
+    const html = await vscode.workspace.openTextDocument(htmlFile);
+    await vscode.window.showTextDocument(html);
+    check('HTML: linguagem do arquivo é html (' + html.languageId + ')', html.languageId === 'html');
+    check('HTML: estilos de data-vitrine-pagination', (await labelsAt(html, '/*P*/')).includes('jpaginate'));
+    check('HTML: formatos em data-format', (await labelsAt(html, '/*F*/')).includes('money'));
+    check('HTML: opções em x-data="vigia({})"', (await labelsAt(html, '/*X*/')).includes('validateOn'));
+    check('HTML: atributos data-vigia-*', (await labelsAt(html, '/*A*/')).includes('data-vigia-validate-on'));
+    check('HTML: regras em data-rules', (await labelsAt(html, '/*R*/')).includes('cpf'));
+    check('HTML: instância da Vitrine no <script>', (await labelsAt(html, '/*L*/')).includes('selectedIds'));
+    check('HTML: documentação ao passar o mouse', /Ativa a Vitrine/.test(await hoverText(html, 'data-vitrine=')));
 
     // JS: tipos pelo plugin do TS server
     const jsFile = path.join(dir, 'app.js');
