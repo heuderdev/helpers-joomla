@@ -43,7 +43,7 @@
 
 <div class="metodo">
 <h3 id="setBaseDirectory"><code>setBaseDirectory() / getBaseDirectory()</code><span class="tag estatico">estático</span></h3>
-<div class="assinatura">ChunkHelper::setBaseDirectory(string|null $directory): void<br>ChunkHelper::getBaseDirectory(): string|null</div>
+<div class="assinatura">ChunkHelper::setBaseDirectory(string|null $directory): string<br>ChunkHelper::getBaseDirectory(): string</div>
 <p>Define ou consulta o diretório raiz das operações físicas. Caminhos relativos fornecidos aos métodos serão resolvidos relativamente a esta pasta (sandbox de segurança JPATH_SITE).</p>
 </div>
 
@@ -86,12 +86,13 @@ if ($r[&#x27;success&#x27;]) {
 <div class="assinatura">ChunkHelper::readLines(string $path, callable $callback, string|null $baseDirectory = null, array $options = []): array</div>
 <p>Abre o arquivo físico, lê linha a linha utilizando ponteiros de baixo consumo de recursos, agrupa as linhas processadas em lotes de tamanho `rows_per_chunk` e dispara o callback fornecido.</p>
 <p>O callback do usuário deve possuir a assinatura:</p>
-<p><code>function (array $linhasDoLote, array $statusProcessamento): void</code></p>
+<p><code>function (array $linhasDoLote, array $statusProcessamento): mixed</code></p>
+<p>Cada item de <code>$linhasDoLote</code> é <code>['line' =&gt; número da linha, 'value' =&gt; texto da linha sem o fim de linha]</code>. Devolver <code>['stop' =&gt; true]</code> interrompe a leitura. Outras opções: <code>skip_first_line</code> (pula o cabeçalho), <code>max_chunks</code> (limite de segurança: passou dele, a leitura falha; para pausar, use <code>stop</code>), <code>offset</code>, <code>line_delimiter</code>, <code>on_progress</code> e <code>checkpoint_path</code>.</p>
 <div class="codigo">
 <pre><code data-lang="php">$resultado = ChunkHelper::readLines('planilha_usuarios.csv', function (array $linhas, array $status) {
     foreach ($linhas as $linha) {
-        // Cada item é uma string de linha limpa sem o caractere newline '\n'
-        UsuarioService::importarLinha($linha);
+        // $linha['line'] = número da linha; $linha['value'] = texto sem o '\n'
+        UsuarioService::importarLinha($linha['value']);
     }
 }, null, [
     'rows_per_chunk' => 500 // Tamanho do lote
@@ -106,8 +107,8 @@ if ($r[&#x27;success&#x27;]) {
 <div class="metodo">
 <h3 id="resumeLines"><code>resumeLines()</code><span class="tag estatico">estático</span></h3>
 <div class="assinatura">ChunkHelper::resumeLines(string $path, string $checkpointPath, callable $callback, string|null $baseDirectory = null, array $options = []): array</div>
-<p>Semelhante ao `readLines()`, mas o método cria e atualiza dinamicamente um arquivo JSON de checkpoint no caminho `checkpointPath` (salvando o estado a cada lote processado com sucesso).</p>
-<p>Se o processo falhar no meio (timeout, falha de rede), bastará acionar o método novamente com os mesmos parâmetros: o `resumeLines()` lerá o checkpoint e saltará (via `fseek` rápido) os ponteiros diretamente para a linha física exata onde o último lote com sucesso foi processado, retomando a execução imediatamente!</p>
+<p>Semelhante ao <code>readLines()</code> (mesmo callback e opções), mas grava um arquivo JSON de checkpoint em <code>$checkpointPath</code> a cada lote processado. Na primeira execução o checkpoint ainda não existe: a leitura começa do início e o arquivo é criado.</p>
+<p>Se o processo parar no meio (timeout, erro, ou o callback devolveu <code>['stop' =&gt; true]</code>), basta chamar o método de novo com os mesmos parâmetros: ele lê o checkpoint e salta (via <code>fseek</code>) direto para o ponto logo após o último lote processado. Se o arquivo de dados mudou desde a criação do checkpoint, a retomada falha, para não misturar versões; apague o checkpoint para recomeçar.</p>
 <div class="codigo">
 <div class="titulo-codigo">Processamento tolerante a quedas</div>
 <pre><code data-lang="php">$arquivoPlanilha   = 'data/importacoes/cooperados_gigante.csv';
@@ -118,18 +119,20 @@ $resultado = ChunkHelper::resumeLines(
     $arquivoCheckpoint, 
     function (array $linhas, array $status) {
         foreach ($linhas as $linha) {
-            SincronizarService::processar($linha);
+            SincronizarService::processar($linha['value']);
+        }
+
+        // Opcional: pausa depois de 50 mil linhas nesta chamada; a próxima continua dali
+        if ($status['rows_processed'] >= 50000) {
+            return ['stop' => true];
         }
     },
     null,
-    [
-        'rows_per_chunk' => 1000,
-        'checkpoint_interval' => 1 // Salva progresso a cada 1 lote concluído
-    ]
+    ['rows_per_chunk' => 1000]   // o checkpoint é gravado ao fim de cada lote
 );
 
-// Se terminou com sucesso completo, exclui o checkpoint
-if ($resultado['data']['status'] === 'completed') {
+// Se leu o arquivo até o fim, exclui o checkpoint
+if ($resultado['success'] && $resultado['data']['completed']) {
     ChunkHelper::deleteCheckpoint($arquivoCheckpoint);
     echo "Sincronização concluída com sucesso total!";
 } else {
@@ -141,8 +144,8 @@ if ($resultado['data']['status'] === 'completed') {
 
 <div class="metodo">
 <h3 id="deleteCheckpoint"><code>deleteCheckpoint()</code><span class="tag estatico">estático</span></h3>
-<div class="assinatura">ChunkHelper::deleteCheckpoint(string $checkpointPath, string|null $baseDirectory = null): bool</div>
-<p>Remove de forma limpa o arquivo JSON de checkpoint do disco de operação.</p>
+<div class="assinatura">ChunkHelper::deleteCheckpoint(string $checkpointPath, string|null $baseDirectory = null): array</div>
+<p>Remove o arquivo JSON de checkpoint. Devolve o envelope <code>{ success, mensagem, data }</code>; confira <code>$r['success']</code>.</p>
 </div>
 
 <h2 id="divisao-arquivos" data-titulo="Divisão Física">Divisão Física de Arquivos (Split)</h2>
@@ -151,7 +154,7 @@ if ($resultado['data']['status'] === 'completed') {
 <div class="metodo">
 <h3 id="splitFile"><code>splitFile()</code><span class="tag estatico">estático</span></h3>
 <div class="assinatura">ChunkHelper::splitFile(string $sourcePath, string $destinationDirectory, string|null $baseDirectory = null, array $options = []): array</div>
-<p>Divide um arquivo massivo de origem física em vários arquivos menores sequenciais dentro da pasta informada.</p>
+<p>Divide um arquivo grande em vários menores numerados (<code>chunk_000001.csv</code>, <code>chunk_000002.csv</code>...) dentro da pasta informada, que é criada se não existir. Por padrão corta só nas quebras de linha, sem passar de 1 GB por arquivo.</p>
 <p>Opções aceitas no array:</p>
 <div class="tabela">
 <table>
@@ -165,31 +168,59 @@ if ($resultado['data']['status'] === 'completed') {
     </thead>
     <tbody>
         <tr>
-            <td><code>'mode'</code></td>
-            <td>string</td>
-            <td><code>'lines'</code></td>
-            <td>Corte físico do arquivo. Use <code>'lines'</code> para fatiar por contagem de linhas ou <code>'bytes'</code> para fatiar por tamanho físico.</td>
+            <td><code>'split_by_lines'</code></td>
+            <td>bool</td>
+            <td><code>true</code></td>
+            <td>Com <code>true</code>, cada arquivo termina numa quebra de linha (nenhuma linha fica partida ao meio). Com <code>false</code>, corta por bytes puros, para arquivos binários.</td>
         </tr>
         <tr>
-            <td><code>'chunk_size'</code></td>
+            <td><code>'max_bytes_per_file'</code></td>
             <td>int</td>
-            <td><code>50000</code></td>
-            <td>Se o modo for <code>'lines'</code>, indica o número de linhas físicas por arquivo resultante. Se o modo for <code>'bytes'</code>, indica o tamanho em bytes de cada arquivo resultante (ex: 10MB = 10485760).</td>
+            <td><code>1073741824</code></td>
+            <td>Tamanho máximo de cada arquivo gerado, em bytes (ex.: 10 MB = <code>10485760</code>).</td>
+        </tr>
+        <tr>
+            <td><code>'line_delimiter'</code></td>
+            <td>string</td>
+            <td><code>"\n"</code></td>
+            <td>Quebra de linha usada no corte por linhas.</td>
         </tr>
         <tr>
             <td><code>'prefix'</code></td>
             <td>string</td>
             <td><code>'chunk'</code></td>
-            <td>Prefixo dos arquivos menores gerados (ex: <code>'chunk_0001.csv'</code>, <code>'chunk_0002.csv'</code>).</td>
+            <td>Prefixo dos arquivos gerados.</td>
         </tr>
         <tr>
-            <td><code>'keep_header'</code></td>
-            <td>bool</td>
-            <td><code>false</code></td>
-            <td>Se <code>true</code> (no modo <code>lines</code>), o helper extrai a primeira linha (cabeçalho) do arquivo original e **copia automaticamente este cabeçalho no início de todos os mini-arquivos fatiados**, gerando pacotes independentes válidos para leitura!</td>
+            <td><code>'extension'</code></td>
+            <td>string</td>
+            <td><code>a da origem</code></td>
+            <td>Extensão dos arquivos gerados; sem extensão na origem, usa <code>part</code>.</td>
+        </tr>
+        <tr>
+            <td><code>'read_size'</code></td>
+            <td>int</td>
+            <td><code>8388608</code></td>
+            <td>Bytes lidos por vez da origem.</td>
+        </tr>
+        <tr>
+            <td><code>'destination_base_directory'</code></td>
+            <td>string|null</td>
+            <td><code>$baseDirectory</code></td>
+            <td>Diretório base do destino, se for diferente do da origem.</td>
         </tr>
     </tbody>
 </table>
+</div>
+<p>O cabeçalho não é repetido nos pedaços: só o primeiro arquivo começa com ele. O retorno traz em <code>data['files']</code> a lista dos arquivos gerados (<code>path</code>, <code>file_name</code>, <code>bytes</code>, <code>lines</code>).</p>
+<div class="codigo">
+<pre><code data-lang="php">$r = ChunkHelper::splitFile('importacoes/clientes.csv', 'importacoes/partes', null, [
+    'max_bytes_per_file' => 50 * 1024 * 1024   // até 50 MB por arquivo
+]);
+
+if ($r['success']) {
+    echo $r['data']['files_count'] . ' arquivos gerados';
+}</code></pre>
 </div>
 </div>
 
@@ -234,7 +265,7 @@ class LojaControllerSincronismo extends JControllerLegacy
                     // Este callback será executado em lotes de 1000 linhas
                     $registros = [];
                     foreach ($linhasDoLote as $linha) {
-                        $colunas = explode('\t', $linha); // Supondo arquivo tabulado
+                        $colunas = explode("\t", $linha['value']); // Supondo arquivo tabulado
                         if (count($colunas) >= 3) {
                             $registros[] = [
                                 'sku' => trim($colunas[0]),
@@ -248,27 +279,30 @@ class LojaControllerSincronismo extends JControllerLegacy
                     if (!empty($registros)) {
                         EstoqueService::atualizarEmLote($registros);
                     }
+
+                    // Pausa depois de 20 mil linhas nesta requisição; a próxima chamada Ajax continua dali
+                    if ($status['rows_processed'] >= 20000) {
+                        return ['stop' => true];
+                    }
                 },
                 $baseDir,
-                [
-                    'rows_per_chunk' => 1000,
-                    'checkpoint_interval' => 1 // Salva o checkpoint em disco a cada lote de 1000 linhas concluído
-                ]
+                ['rows_per_chunk' => 1000] // o checkpoint é gravado ao fim de cada lote de 1000 linhas
             );
 
+            if (!$resultado['success']) {
+                return ApiResponseHelper::error($resultado['mensagem']);
+            }
+
             // 3. Analisar o relatório do lote
-            $statusFinal = $resultado['data']['status']; // 'completed' ou 'paused' (se atingisse limitação)
-            
-            // Métricas calculadas analiticamente pelo ChunkHelper
             $progresso = [
-                'total_linhas' => $resultado['data']['total_lines'],
-                'linhas_processadas' => $resultado['data']['processed_lines'],
-                'porcentagem_concluida' => round(($resultado['data']['processed_lines'] / max(1, $resultado['data']['total_lines'])) * 100, 2),
+                'ultima_linha' => $resultado['data']['line_number'],
+                'linhas_processadas_nesta_chamada' => $resultado['data']['rows_processed'],
+                'porcentagem_concluida' => $resultado['data']['percentual'],
                 'tamanho_arquivo' => ChunkHelper::formatBytes($resultado['data']['file_size']),
-                'bytes_lidos' => ChunkHelper::formatBytes($resultado['data']['bytes_read'])
+                'bytes_lidos_nesta_chamada' => ChunkHelper::formatBytes($resultado['data']['bytes_processed'])
             ];
 
-            if ($statusFinal === 'completed') {
+            if ($resultado['data']['completed']) {
                 // Se completou a leitura de todo o arquivo, limpamos o checkpoint
                 ChunkHelper::deleteCheckpoint($arquivoCheckpoint, $baseDir);
 
@@ -408,7 +442,7 @@ class LojaControllerImportacao extends JControllerLegacy
                 function (array $linhas, array $status) use ($importId) {
                     $loteClientes = [];
                     foreach ($linhas as $linha) {
-                        $colunas = explode(';', $linha);
+                        $colunas = explode(';', $linha['value']);
                         if (count($colunas) >= 2) {
                             $loteClientes[] = [
                                 'nome' => trim($colunas[0]),
@@ -426,22 +460,28 @@ class LojaControllerImportacao extends JControllerLegacy
                     // Atualiza a tabela de controle com o progresso exato deste lote,
                     // permitindo que requisições Ajax de polling mostrem a barra de progresso real ao usuário!
                     OrmTables::table('#__loja_importacoes')->update($importId, [
-                        'linhas_processadas' => $status['processed_lines']
+                        'linhas_processadas' => $status['line_number'] // última linha lida (acumulada entre retomadas)
                     ]);
+
+                    // Pausa depois de 20 mil linhas nesta chamada; a próxima continua dali
+                    if ($status['rows_processed'] >= 20000) {
+                        return ['stop' => true];
+                    }
                 },
                 $baseDir,
-                [
-                    'rows_per_chunk' => 1000,
-                    'checkpoint_interval' => 1
-                ]
+                ['rows_per_chunk' => 1000] // o checkpoint é gravado ao fim de cada lote
             );
 
+            if (!$resultado['success']) {
+                throw new RuntimeException($resultado['mensagem']);
+            }
+
             // 5. Verificar estado de conclusão
-            if ($resultado['data']['status'] === 'completed') {
+            if ($resultado['data']['completed']) {
                 // Sincronia concluída com sucesso
                 $ormImport->update($importId, [
                     'status' => 'concluido',
-                    'linhas_processadas' => $resultado['data']['processed_lines']
+                    'linhas_processadas' => $resultado['data']['line_number']
                 ]);
 
                 ChunkHelper::deleteCheckpoint($arquivoCheckpoint, $baseDir);
@@ -456,14 +496,14 @@ class LojaControllerImportacao extends JControllerLegacy
 
                 return ApiResponseHelper::success('Importação de dados faturados finalizada com sucesso!', [
                     'finalizado' => true,
-                    'linhas_processadas' => $resultado['data']['processed_lines']
+                    'linhas_processadas' => $resultado['data']['line_number']
                 ]);
             }
 
             // Caso o lote tenha parado parcialmente (por limitações de execução ou requisição)
             return ApiResponseHelper::success('Lote processado, reexecute para continuar o progresso.', [
                 'finalizado' => false,
-                'linhas_processadas' => $resultado['data']['processed_lines']
+                'linhas_processadas' => $resultado['data']['line_number']
             ]);
 
         } catch (Throwable $e) {

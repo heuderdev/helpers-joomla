@@ -103,6 +103,9 @@ class OrmBase
     /** @var bool Libera updateWhere()/deleteWhere() sem where na próxima operação. */
     protected $allowMassOperation = false;
 
+    /** @var bool Com softDeletes, inclui os registros excluídos na próxima operação (withTrashed()). */
+    protected $withTrashed = false;
+
     /** @var bool Se true, o SELECT termina em FOR UPDATE (exige transação ativa). */
     protected $lockForUpdate = false;
 
@@ -267,12 +270,13 @@ class OrmBase
     }
 
     /**
-     * Limpa where, select, join, order, group, having, limit/offset, allowMassOperation e lockForUpdate.
+     * Limpa where, select, join, order, group, having, limit/offset, allowMassOperation, withTrashed e lockForUpdate.
      *
      * @return static
      */
     public function newQuery()
     {
+        $this->withTrashed = false;
         $this->wheres = [];
         $this->selects = [];
         $this->joins = [];
@@ -296,6 +300,23 @@ class OrmBase
     public function allowMassOperation()
     {
         $this->allowMassOperation = true;
+
+        return $this;
+    }
+
+    /**
+     * Com softDeletes, inclui os registros excluídos na próxima operação (leitura, find(), updateWhere(), deleteWhere()).
+     *
+     * Sem ele, consultas e escritas em massa só enxergam as linhas com deletedAtColumn NULL. Sem softDeletes, não muda nada.
+     * Vale só para a próxima operação.
+     *
+     * @return static
+     *
+     * @example PedidoModel::query()->withTrashed()->where('cliente_id', 5)->updateWhere(['deleted_at' => null]);
+     */
+    public function withTrashed()
+    {
+        $this->withTrashed = true;
 
         return $this;
     }
@@ -1372,7 +1393,7 @@ class OrmBase
         $this->montarJoins($query);
         $this->montarWheres($query);
 
-        if ($this->softDeletes) {
+        if ($this->softDeletes && !$this->withTrashed) {
             $query->where(
                 $this->db->quoteName($this->deletedAtColumn) .
                 ' IS NULL'
@@ -1397,7 +1418,7 @@ class OrmBase
     /**
      * Entrega o SELECT ao driver. Com lockForUpdate(), monta o LIMIT/OFFSET no SQL e acrescenta FOR UPDATE.
      *
-     * @param object $query Query do Joomla.
+     * @param object|string $query Query do Joomla ou SQL pronto.
      * @param int $offset
      * @param int $limite 0 = sem limite.
      * @return void
@@ -1505,14 +1526,17 @@ class OrmBase
     }
 
     /**
-     * Busca pela chave primária (descarta filtros já montados).
+     * Busca pela chave primária (descarta filtros já montados; mantém withTrashed()).
      *
      * @param int|string $id Convertido para int.
      * @return object|null
      */
     public function find($id)
     {
+        $comExcluidos = $this->withTrashed;
+
         $this->newQuery();
+        $this->withTrashed = $comExcluidos;
 
         $this->where($this->primaryKey, (int) $id);
 
@@ -1627,6 +1651,8 @@ class OrmBase
     /**
      * Conta as linhas da consulta (COUNT).
      *
+     * Com groupBy() ou having(), conta as linhas do resultado agrupado (os grupos), e $coluna é ignorada.
+     *
      * @param string $coluna '*' ou uma coluna (não conta NULLs).
      * @return int
      * @throws RuntimeException Em erro do banco.
@@ -1635,6 +1661,10 @@ class OrmBase
     public function count($coluna = '*')
     {
         $this->recusarLockEmAgregacao('count');
+
+        if (!empty($this->groups) || !empty($this->havings)) {
+            return $this->contarAgrupado();
+        }
 
         $this->selects = [
             'COUNT(' .
@@ -1646,6 +1676,34 @@ class OrmBase
 
         return $this->executarEResetar(function () {
             $this->prepararSelect($this->montarQueryBase());
+
+            return (int) $this->db->loadResult();
+        }, 'Erro ao contar registros');
+    }
+
+    /**
+     * Conta as linhas de uma consulta com GROUP BY/HAVING: SELECT COUNT(*) FROM (consulta) AS contagem.
+     *
+     * Sem select(), a subconsulta seleciona só as colunas do GROUP BY (ou 1, se houver só HAVING).
+     *
+     * @return int
+     * @throws RuntimeException Em erro do banco.
+     */
+    protected function contarAgrupado()
+    {
+        if (empty($this->selects)) {
+            $this->selects = !empty($this->groups) ? $this->groups : ['1'];
+        }
+
+        // A ordem não muda a contagem e só pesa na subconsulta.
+        $this->orders = [];
+
+        return $this->executarEResetar(function () {
+            $subconsulta = (string) $this->montarQueryBase();
+
+            $this->prepararSelect(
+                'SELECT COUNT(*) AS total FROM (' . $subconsulta . ') ' . $this->db->quoteName('contagem')
+            );
 
             return (int) $this->db->loadResult();
         }, 'Erro ao contar registros');
@@ -1949,6 +2007,11 @@ class OrmBase
 
             $this->montarWheres($query);
 
+            // Mesma regra das leituras: com softDeletes, linhas já excluídas ficam de fora (salvo withTrashed()).
+            if ($this->softDeletes && !$this->withTrashed) {
+                $query->where($this->db->quoteName($this->deletedAtColumn) . ' IS NULL');
+            }
+
             return $this->executarEscrita($query);
         }, $mensagemErro);
     }
@@ -2204,6 +2267,7 @@ class OrmBase
     /**
      * UPDATE em todas as linhas que atendem aos where montados.
      *
+     * Com softDeletes, linhas já excluídas ficam de fora; use withTrashed() para incluí-las.
      * Sem where lança LogicException, a menos que allowMassOperation() tenha sido chamado.
      *
      * @param array<string, mixed> $dados [coluna => valor].
@@ -2331,6 +2395,7 @@ class OrmBase
     /**
      * Exclui todas as linhas que atendem aos where montados (soft delete se softDeletes estiver ligado).
      *
+     * Com softDeletes, linhas já excluídas ficam de fora (a data de exclusão delas não muda); withTrashed() as inclui.
      * Sem where lança LogicException, a menos que allowMassOperation() tenha sido chamado.
      *
      * @return int Linhas afetadas.

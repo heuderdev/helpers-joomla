@@ -50,6 +50,7 @@ class RateLimitHelper
      * @param int $max Máximo de tentativas na janela (mínimo 1).
      * @param int $seconds Duração da janela em segundos (mínimo 1).
      * @return array{allowed: bool, hits: int, limit: int, remaining: int, retry_after: int, reset_at: int} 'reset_at' é timestamp Unix; 'retry_after' é 0 quando permitido.
+     * @throws InvalidArgumentException Se $key estiver vazia (erro de programação: nunca libera nem bloqueia em silêncio).
      */
     public static function hit($key, $max, $seconds)
     {
@@ -57,11 +58,14 @@ class RateLimitHelper
         $seconds = max(1, (int) $seconds);
         $now = time();
 
+        // Fora do try: chave vazia é erro de quem chamou, não falha do banco, e não pode cair no fail-open.
+        $hash = self::id($key);
+
         try {
             $db = self::db();
             self::ensureTable($db);
 
-            $id = $db->quote(self::id($key));
+            $id = $db->quote($hash);
             $table = $db->quoteName(self::$table);
             $expires = $now + $seconds;
 
@@ -118,6 +122,7 @@ class RateLimitHelper
      * @param int $seconds Duração da janela em segundos.
      * @param string|null $message Mensagem do 429; null usa 'Muitas tentativas. Tente novamente em ...'.
      * @return bool true se está dentro do limite; false se passou (a resposta 429 já foi enviada, se o ApiResponseHelper existir).
+     * @throws InvalidArgumentException Se $key estiver vazia.
      *
      * @example if (!RateLimitHelper::enforce('login:' . RateLimitHelper::ip(), 5, 900)) { return; }
      */
@@ -149,16 +154,19 @@ class RateLimitHelper
      *
      * @param string $key Chave do limite.
      * @return int 0 se não houver registro vigente ou se o banco falhar.
+     * @throws InvalidArgumentException Se $key estiver vazia.
      */
     public static function attempts($key)
     {
+        $hash = self::id($key);
+
         try {
             $db = self::db();
             self::ensureTable($db);
 
             $db->setQuery(
                 'SELECT hits FROM ' . $db->quoteName(self::$table)
-                . ' WHERE chave = ' . $db->quote(self::id($key)) . ' AND expires_at > ' . time()
+                . ' WHERE chave = ' . $db->quote($hash) . ' AND expires_at > ' . time()
             );
 
             return (int) $db->loadResult();
@@ -175,6 +183,7 @@ class RateLimitHelper
      * @param string $key Chave do limite.
      * @param int $max Máximo de tentativas na janela.
      * @return bool
+     * @throws InvalidArgumentException Se $key estiver vazia.
      */
     public static function tooManyAttempts($key, $max)
     {
@@ -186,14 +195,17 @@ class RateLimitHelper
      *
      * @param string $key Chave do limite.
      * @return bool false se o banco falhar.
+     * @throws InvalidArgumentException Se $key estiver vazia.
      */
     public static function clear($key)
     {
+        $hash = self::id($key);
+
         try {
             $db = self::db();
             self::ensureTable($db);
 
-            $db->setQuery('DELETE FROM ' . $db->quoteName(self::$table) . ' WHERE chave = ' . $db->quote(self::id($key)));
+            $db->setQuery('DELETE FROM ' . $db->quoteName(self::$table) . ' WHERE chave = ' . $db->quote($hash));
             $db->execute();
 
             return true;

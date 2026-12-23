@@ -574,8 +574,6 @@ class FileHelper
      * Define o diretório base (jail) das operações; null/vazio volta para a raiz do site.
      *
      * Caminho relativo é resolvido a partir da raiz do site; o diretório é criado se não existir.
-     * Obs.: devolve o caminho absoluto resolvido (a docs diz void).
-     *
      * @param string|null $directory Diretório base, absoluto ou relativo à raiz do site.
      * @return string Caminho absoluto resolvido.
      * @throws RuntimeException Se o diretório ficar fora da raiz do site ou não puder ser criado.

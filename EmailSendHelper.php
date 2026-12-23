@@ -711,7 +711,8 @@ class EmailSendHelper
     /**
      * Anexa direto de $_FILES['campo'] (simples ou múltiplo: name="arquivos[]").
      *
-     * Campo sem arquivo é ignorado; falha de upload volta como erro no send().
+     * Campo sem arquivo é ignorado; falha de upload volta como erro no send(). Só aceita o arquivo
+     * temporário recebido nesta requisição (is_uploaded_file): outro caminho em tmp_name também vira erro.
      *
      * @param array<string, mixed> $file Entrada de $_FILES.
      * @return static
@@ -745,7 +746,17 @@ class EmailSendHelper
             return $this;
         }
 
-        return $this->attach((string) $file['tmp_name'], (string) ($file['name'] ?? 'anexo'), null);
+        // Só aceita o arquivo temporário que o PHP recebeu nesta requisição: um array montado com
+        // dados de fora (ex.: tmp_name = configuration.php) não pode anexar arquivos do servidor.
+        $tmpName = (string) ($file['tmp_name'] ?? '');
+
+        if ($tmpName === '' || !is_uploaded_file($tmpName)) {
+            $this->pending[] = 'O anexo "' . ($file['name'] ?? '') . '" não é um upload desta requisição.';
+
+            return $this;
+        }
+
+        return $this->attach($tmpName, (string) ($file['name'] ?? 'anexo'), null);
     }
 
     /**

@@ -90,6 +90,7 @@ CacheHelper::get($k, $padrao) / set($k, $v, $seg) / has / forget / pull / flush(
 ```php
 if (!RateLimitHelper::enforce('contato:' . RateLimitHelper::ip(), 5, 3600)) return;   // 429 + Retry-After
 $s = RateLimitHelper::hit('busca:' . $ip, 60, 60);   // ['allowed','hits','limit','remaining','retry_after','reset_at']
+// chave vazia lança InvalidArgumentException (não libera em silêncio)
 RateLimitHelper::tooManyAttempts('login:' . $u, 5);   // só consulta
 RateLimitHelper::clear('login:' . $u);                // login certo zera
 ```

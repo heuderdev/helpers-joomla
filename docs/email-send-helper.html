@@ -312,6 +312,7 @@ EmailSendHelper::htmlToText(&#x27;&lt;p&gt;Olá &lt;a href=&quot;https://loja.co
 
 <div class="metodo"><h3 id="attachUpload"><code>attachUpload()</code><span class="tag">encadeável</span></h3><div class="assinatura">$mail-&gt;attachUpload(array $file): $this</div>
 <p>Anexa direto o array de um upload (<code>$_FILES['campo']</code> ou <code>InputHelper::file()</code>), simples ou múltiplo (<code>name="anexos[]"</code>). Campo sem arquivo é ignorado; upload com erro (tamanho, parcial) faz o envio falhar com <code>Falha no upload do anexo "..." (código N)</code>.</p>
+<p>Só é anexado o arquivo temporário que o PHP recebeu nesta requisição (<code>is_uploaded_file()</code>). Um array montado à mão, com outro caminho em <code>tmp_name</code>, faz o envio falhar com <code>O anexo "..." não é um upload desta requisição.</code> Para anexar um arquivo que já está no servidor, use <code>attach()</code>.</p>
 <div class="nota aviso"><p>O helper não valida tipo nem conteúdo do upload. Antes, limite extensões e tamanho com o <a href="validation-helper.html">ValidationHelper</a> (<code>file_extension</code>, <code>file_size</code>), para o seu formulário não virar um disparador de arquivos maliciosos.</p></div></div>
 
 <div class="metodo"><h3 id="embed"><code>embed()</code><span class="tag">encadeável</span></h3><div class="assinatura">$mail-&gt;embed(string $path, ?string $cid = null): $this</div>

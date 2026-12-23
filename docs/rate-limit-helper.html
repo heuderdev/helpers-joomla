@@ -43,7 +43,7 @@ public function enviarContato()
 <li><strong>Tabela criada sozinha</strong> no primeiro uso (<code>#__helpers_rate_limits</code>), com limpeza ocasional das chaves vencidas. Sem permissão de <code>CREATE</code>: rode <code>tables/rateLimitHelper.sql</code> (ou <code>.postgresql.sql</code>).</li>
 </ul>
 <h2 id="metodos" data-titulo="Métodos">Métodos</h2>
-<div class="metodo"><h3 id="hit"><code>hit()</code><span class="tag estatico">estático</span></h3><div class="assinatura">RateLimitHelper::hit(string $key, int $max, int $seconds): array</div><p>Conta uma tentativa e devolve o estado:</p>
+<div class="metodo"><h3 id="hit"><code>hit()</code><span class="tag estatico">estático</span></h3><div class="assinatura">RateLimitHelper::hit(string $key, int $max, int $seconds): array</div><p>Conta uma tentativa e devolve o estado. Chave vazia lança <code>InvalidArgumentException</code> (vale também para <code>enforce</code>, <code>attempts</code>, <code>tooManyAttempts</code> e <code>clear</code>): é erro de programação e nunca libera em silêncio.</p><p>Estado devolvido:</p>
 <div class="tabela"><table><thead><tr><th>Chave</th><th>O que é</th></tr></thead><tbody>
 <tr><td><code>allowed</code></td><td>esta tentativa está dentro do limite</td></tr>
 <tr><td><code>hits</code> / <code>limit</code> / <code>remaining</code></td><td>tentativas na janela, limite e quantas restam</td></tr>

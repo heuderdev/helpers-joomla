@@ -41,7 +41,7 @@ $m = new PedidoModel();            // ou PedidoModel::query()
 | `all()` | todos (cuidado com tabelas grandes) |
 | `value($col)` / `pluck($col, $chave = null)` | valor / lista ou mapa `[chave => valor]` (não combine com `select`) |
 | `exists()` / `count($col = '*')` / `sum/avg/min/max($col)` | bool / int / float\|null |
-| `paginate($porPagina, $pagina)` | `['itens','total','por_pagina','pagina_atual','total_paginas','paginacao' => JPagination]` |
+| `paginate($porPagina, $pagina)` | `['itens','total','por_pagina','pagina_atual','total_paginas','paginacao' => JPagination]`; com `groupBy`, `total` (e `count()`) = nº de grupos |
 | `chunk($tamanho, function ($lote, $n) {...})` | nº de lotes; `return false` para parar. Avança por OFFSET: se alterar a coluna filtrada, filtre por `id > $ultimoId` |
 
 ### Escrita
@@ -54,7 +54,7 @@ $m = new PedidoModel();            // ou PedidoModel::query()
 | `updateOrCreate(array $condicoes, array $dados)` | upsert simples |
 | `updateWhere(array)` / `deleteWhere()` | em massa pelos filtros; **sem where lança exceção**, salvo `->allowMassOperation()` |
 | `increment/decrement($id, $col, $n = 1)` · `touch($id)` | |
-| `delete($id)` | com softDeletes vira UPDATE de `deleted_at` |
+| `delete($id)` | com softDeletes vira UPDATE de `deleted_at`; `updateWhere`/`deleteWhere` pulam os já excluídos (`withTrashed()` inclui, também em consultas e `find`) |
 | `restore($id)` / `forceDelete($id)` | |
 | `truncate(true)` | esvazia (exige `true`) |
 | `transaction(function ($orm) {...}, ['retries' => 3])` | transação na conexão da instância |

@@ -84,16 +84,15 @@ if (!$res['valido']) {
 - Arquivo grande: `UploadMaster::upload(..., ['raw' => true])` + `QueueHelper::push` (`max_tentativas => 1`) + job com `on_progress` → `$this->progress($p['linhas_lidas'])`. Proteja com `LockHelper::run` e audite com `AuditHelper::imported`.
 ## ChunkHelper (arquivo `ChunkUploadHelper.php`, classe `ChunkHelper`)
 
-> A versão atual tem um erro de sintaxe perto da linha 2003 (`'\'` → `'\\'`). Corrija antes de usar.
-
 ```php
 $r = ChunkHelper::readLines($rel, function (array $linhas, array $meta) {
-    // processa o lote; return ['stop' => true] para parar
+    // cada item: ['line' => nº, 'value' => texto]; return ['stop' => true] para parar
 }, $base, ['rows_per_chunk' => 1000, 'skip_first_line' => true, 'max_chunks' => 20]);
 
-ChunkHelper::resumeLines($rel, 'checkpoints/import.json', $callback, $base, $op);   // continua de onde parou
+ChunkHelper::resumeLines($rel, 'checkpoints/import.json', $callback, $base, $op);   // 1ª vez cria o checkpoint; depois continua de onde parou
+// fim: if ($r['success'] && $r['data']['completed']) ChunkHelper::deleteCheckpoint(...) (devolve envelope, não bool)
 ChunkHelper::readBytes($rel, $callback, $base, ['read_size' => 8388608]);
-ChunkHelper::splitFile($rel, 'partes', $base, ['split_by_lines' => 10000]);         // ou max_bytes_per_file
+ChunkHelper::splitFile($rel, 'partes', $base, ['max_bytes_per_file' => 50 * 1048576]); // corta em quebra de linha; 'split_by_lines' => false corta por bytes
 ChunkHelper::deleteCheckpoint($checkpoint, $base); ChunkHelper::info($rel); ChunkHelper::formatBytes($n);
 ```
 

@@ -716,8 +716,6 @@ class ChunkHelper
     /**
      * Define o diretório base das operações; caminho relativo é resolvido a partir da raiz do site.
      *
-     * Obs.: devolve o caminho absoluto resolvido (a docs diz void).
-     *
      * @param string|null $directory Diretório base, absoluto ou relativo à raiz do site; null/vazio volta ao padrão.
      * @return string Caminho absoluto resolvido.
      * @throws RuntimeException Se o diretório ficar fora da raiz do site ou não puder ser criado.
@@ -1571,11 +1569,11 @@ class ChunkHelper
     }
 
     /**
-     * Retoma uma leitura por linhas a partir de um checkpoint já gravado (offset e linha onde parou).
+     * Lê por linhas gravando um checkpoint a cada lote; chamado de novo, retoma de onde parou.
      *
-     * Exige que o arquivo de checkpoint exista (criado por readLines()/readBytes() com 'checkpoint_path') e seja do modo
-     * 'lines'; falha se o arquivo de dados mudou desde então. Mesmas opções e callback de readLines(); o checkpoint
-     * continua sendo atualizado a cada lote.
+     * Na primeira execução (checkpoint ainda não existe) começa do início e cria o checkpoint. Depois, retoma do offset
+     * e da linha gravados; falha se o checkpoint não for do modo 'lines' ou se o arquivo de dados mudou desde então.
+     * Mesmas opções e callback de readLines().
      *
      * @param string $path Caminho do arquivo de dados.
      * @param string $checkpointPath Caminho do checkpoint JSON.
@@ -1591,10 +1589,16 @@ class ChunkHelper
                 ? $options['checkpoint_base_directory']
                 : $baseDirectory;
 
-            $checkpoint = self::loadCheckpoint(
+            $checkpointFile = self::resolveFilePath(
                 $checkpointPath,
-                $checkpointBaseDirectory
+                $checkpointBaseDirectory,
+                false
             );
+
+            // Primeira execução: sem checkpoint, lê desde o início e o readLines() cria o arquivo.
+            $checkpoint = self::fileExists($checkpointFile)
+                ? self::loadCheckpoint($checkpointPath, $checkpointBaseDirectory)
+                : array('mode' => 'lines', 'offset' => 0, 'line_number' => 0);
 
             if (
                 !isset($checkpoint['mode']) ||
@@ -1666,7 +1670,6 @@ class ChunkHelper
      * false corta por bytes puros), 'max_bytes_per_file' (int, padrão 1073741824), 'line_delimiter' (string, padrão "\n"),
      * 'prefix' (string, padrão 'chunk'), 'extension' (string, padrão a do arquivo de origem ou 'part'),
      * 'read_size' (int), 'destination_base_directory' (string, padrão $baseDirectory).
-     * Obs.: a docs cita 'mode', 'chunk_size' e 'keep_header', que o código não lê.
      *
      * @param string $sourcePath Arquivo de origem.
      * @param string $destinationDirectory Pasta onde os pedaços são gravados (criada se não existir).
@@ -2033,7 +2036,7 @@ class ChunkHelper
     /**
      * Exclui o arquivo de checkpoint (use quando o processamento terminar).
      *
-     * Obs.: devolve o envelope (array), não bool como diz a docs; compare com ['success'].
+     * Devolve o envelope (array): confira ['success'].
      *
      * @param string $checkpointPath Caminho do checkpoint.
      * @param string|null $baseDirectory Diretório base; null usa o padrão.
