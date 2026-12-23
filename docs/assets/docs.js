@@ -4,10 +4,11 @@
  *
  * - destaque de sintaxe PHP/SQL nos blocos de código
  * - botão "Copiar" em cada bloco
- * - índice "Nesta página" montado a partir dos <h2>
+ * - índice "Nesta página" montado a partir dos <h2> (no conteúdo e, em
+ *   telas largas, fixo à direita com a seção atual destacada)
  * - âncoras nos títulos
- * - filtro do menu lateral
- * - alternância de tema claro/escuro e menu no celular
+ * - filtro do menu lateral (atalho "/", Enter abre o primeiro resultado)
+ * - alternância de tema claro/escuro e menu em gaveta no celular
  */
 (function () {
     'use strict';
@@ -32,6 +33,18 @@
     if (temaSalvo === 'dark' || temaSalvo === 'light') {
         document.documentElement.setAttribute('data-theme', temaSalvo);
     }
+
+    var ICONES = {
+        copiar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+        ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+        busca: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+        subir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>'
+    };
+
+    var NOMES_LINGUAGEM = {
+        php: 'PHP', js: 'JavaScript', html: 'HTML', sql: 'SQL', bash: 'Terminal', css: 'CSS',
+        json: 'JSON', xml: 'XML', ini: 'INI', text: 'Texto'
+    };
 
     function escapar(texto) {
         return texto
@@ -187,20 +200,22 @@
             }
 
             var pre = bloco.parentNode;
-            var alvo = pre.parentNode.classList.contains('codigo') ? pre.parentNode : pre;
+            var involucro = pre.parentNode.classList.contains('codigo') ? pre.parentNode : null;
             var botao = document.createElement('button');
 
             botao.type = 'button';
             botao.className = 'copiar';
-            botao.textContent = 'Copiar';
+            botao.innerHTML = ICONES.copiar + '<span>Copiar</span>';
             botao.setAttribute('aria-label', 'Copiar código');
 
             botao.addEventListener('click', function () {
                 var concluir = function () {
-                    botao.textContent = 'Copiado!';
+                    botao.classList.add('copiado');
+                    botao.innerHTML = ICONES.ok + '<span>Copiado</span>';
                     setTimeout(function () {
-                        botao.textContent = 'Copiar';
-                    }, 1500);
+                        botao.classList.remove('copiado');
+                        botao.innerHTML = ICONES.copiar + '<span>Copiar</span>';
+                    }, 1600);
                 };
 
                 if (navigator.clipboard && window.isSecureContext) {
@@ -214,16 +229,36 @@
                 }
             });
 
-            if (alvo !== pre) {
-                alvo.appendChild(botao);
-                var titulo = alvo.querySelector('.titulo-codigo');
-
-                if (titulo) {
-                    botao.style.top = '4px';
-                }
-            } else {
-                pre.appendChild(botao);
+            if (!involucro) {
+                involucro = document.createElement('div');
+                involucro.className = 'codigo';
+                pre.parentNode.insertBefore(involucro, pre);
+                involucro.appendChild(pre);
             }
+
+            // Barra superior: título (se houver), linguagem e botão Copiar
+            var barra = involucro.querySelector('.titulo-codigo');
+
+            if (barra) {
+                var texto = document.createElement('span');
+                texto.className = 'titulo-texto';
+
+                while (barra.firstChild) {
+                    texto.appendChild(barra.firstChild);
+                }
+
+                barra.appendChild(texto);
+            } else {
+                barra = document.createElement('div');
+                barra.className = 'titulo-codigo';
+                involucro.insertBefore(barra, pre);
+            }
+
+            var rotulo = document.createElement('span');
+            rotulo.className = 'linguagem';
+            rotulo.textContent = NOMES_LINGUAGEM[linguagem] || linguagem.toUpperCase();
+            barra.appendChild(rotulo);
+            barra.appendChild(botao);
         });
     }
 
@@ -291,6 +326,105 @@
         destino.appendChild(rotulo);
         destino.appendChild(lista);
         destino.className = 'nesta-pagina';
+        destino.setAttribute('role', 'navigation');
+        destino.setAttribute('aria-label', 'Nesta página');
+
+        // Cópia fixa à direita em telas largas
+        var layout = document.querySelector('.layout');
+
+        if (!layout) {
+            return;
+        }
+
+        var lateral = document.createElement('aside');
+        lateral.className = 'indice-lateral';
+        lateral.setAttribute('aria-label', 'Nesta página');
+
+        var rotuloLateral = rotulo.cloneNode(true);
+        var listaLateral = lista.cloneNode(true);
+        var subir = document.createElement('button');
+
+        subir.type = 'button';
+        subir.className = 'topo-pagina';
+        subir.innerHTML = ICONES.subir + 'Voltar ao topo';
+        subir.addEventListener('click', function () {
+            window.scrollTo(0, 0);
+            var titulo = document.querySelector('.conteudo h1');
+
+            if (titulo) {
+                titulo.setAttribute('tabindex', '-1');
+                titulo.focus({ preventScroll: true });
+            }
+        });
+
+        lateral.appendChild(rotuloLateral);
+        lateral.appendChild(listaLateral);
+        lateral.appendChild(subir);
+        layout.appendChild(lateral);
+        layout.classList.add('com-indice');
+
+        acompanharLeitura(titulos, listaLateral);
+    }
+
+    // Destaca no índice lateral a seção que está sendo lida.
+    function acompanharLeitura(titulos, lista) {
+        if (!('IntersectionObserver' in window)) {
+            return;
+        }
+
+        var links = {};
+
+        Array.prototype.forEach.call(lista.querySelectorAll('a'), function (link) {
+            links[link.getAttribute('href').slice(1)] = link;
+        });
+
+        var atual = null;
+
+        function marcar(id) {
+            if (id === atual || !links[id]) {
+                return;
+            }
+
+            if (atual && links[atual]) {
+                links[atual].classList.remove('ativo');
+                links[atual].removeAttribute('aria-current');
+            }
+
+            links[id].classList.add('ativo');
+            links[id].setAttribute('aria-current', 'location');
+            atual = id;
+        }
+
+        var visiveis = {};
+        var observador = new IntersectionObserver(function (entradas) {
+            entradas.forEach(function (entrada) {
+                visiveis[entrada.target.id] = entrada.isIntersecting;
+            });
+
+            for (var i = 0; i < titulos.length; i++) {
+                if (visiveis[titulos[i].id]) {
+                    marcar(titulos[i].id);
+                    return;
+                }
+            }
+
+            // Nenhum título na tela: vale o último que ficou acima
+            var acima = null;
+
+            for (var j = 0; j < titulos.length; j++) {
+                if (titulos[j].getBoundingClientRect().top < 120) {
+                    acima = titulos[j].id;
+                }
+            }
+
+            if (acima) {
+                marcar(acima);
+            }
+        }, { rootMargin: '-64px 0px -55% 0px' });
+
+        Array.prototype.forEach.call(titulos, function (titulo) {
+            observador.observe(titulo);
+        });
     }
 
     function prepararFiltroMenu() {
@@ -299,6 +433,49 @@
         if (!campo) {
             return;
         }
+
+        if (!campo.parentNode.classList.contains('busca-menu')) {
+            var caixa = document.createElement('div');
+            caixa.className = 'busca-menu';
+            campo.parentNode.insertBefore(caixa, campo);
+            caixa.innerHTML = ICONES.busca;
+            caixa.appendChild(campo);
+
+            var atalho = document.createElement('kbd');
+            atalho.textContent = '/';
+            atalho.setAttribute('aria-hidden', 'true');
+            caixa.appendChild(atalho);
+
+            campo.addEventListener('focus', function () { atalho.style.display = 'none'; });
+            campo.addEventListener('blur', function () { atalho.style.display = campo.value ? 'none' : ''; });
+        }
+
+        document.addEventListener('keydown', function (evento) {
+            var alvo = evento.target;
+            var digitando = alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'TEXTAREA' || alvo.isContentEditable);
+
+            if (evento.key === '/' && !digitando && !evento.ctrlKey && !evento.metaKey && !evento.altKey) {
+                evento.preventDefault();
+                abrirMenu(true);
+                campo.focus();
+            }
+        });
+
+        campo.addEventListener('keydown', function (evento) {
+            if (evento.key === 'Escape' && campo.value) {
+                evento.stopPropagation();
+                campo.value = '';
+                campo.dispatchEvent(new Event('input'));
+            } else if (evento.key === 'Enter') {
+                var primeiro = Array.prototype.filter.call(document.querySelectorAll('.nav a'), function (link) {
+                    return link.style.display !== 'none';
+                })[0];
+
+                if (primeiro) {
+                    window.location.href = primeiro.href;
+                }
+            }
+        });
 
         var links = document.querySelectorAll('.nav a');
         var grupos = document.querySelectorAll('.nav .grupo');
@@ -352,8 +529,62 @@
 
         if (menu) {
             menu.addEventListener('click', function () {
-                document.body.classList.toggle('menu-aberto');
+                abrirMenu(!document.body.classList.contains('menu-aberto'));
             });
+
+            var fundo = document.createElement('div');
+            fundo.className = 'menu-fundo';
+            fundo.addEventListener('click', function () {
+                abrirMenu(false);
+            });
+            document.body.appendChild(fundo);
+
+            document.addEventListener('keydown', function (evento) {
+                if (evento.key === 'Escape' && document.body.classList.contains('menu-aberto')) {
+                    abrirMenu(false);
+                    menu.focus();
+                }
+            });
+
+            Array.prototype.forEach.call(document.querySelectorAll('.nav a'), function (link) {
+                link.addEventListener('click', function () {
+                    abrirMenu(false);
+                });
+            });
+        }
+    }
+
+    function menuEhGaveta() {
+        var menu = document.getElementById('alternar-menu');
+
+        return !!menu && window.getComputedStyle(menu).display !== 'none';
+    }
+
+    function abrirMenu(abrir) {
+        var menu = document.getElementById('alternar-menu');
+
+        if (!menu || (abrir && !menuEhGaveta())) {
+            return;
+        }
+
+        document.body.classList.toggle('menu-aberto', abrir);
+        menu.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+        menu.setAttribute('aria-label', abrir ? 'Fechar menu' : 'Abrir menu');
+    }
+
+    // Deixa o item da página atual visível no menu lateral.
+    function mostrarItemAtivo() {
+        var nav = document.querySelector('.nav');
+        var ativo = nav && nav.querySelector('a.ativo');
+
+        if (!ativo) {
+            return;
+        }
+
+        var topo = ativo.offsetTop - nav.clientHeight / 3;
+
+        if (topo > 0) {
+            nav.scrollTop = topo;
         }
     }
 
@@ -363,5 +594,6 @@
         prepararAncoras();
         prepararFiltroMenu();
         prepararBotoes();
+        mostrarItemAtivo();
     });
 })();
