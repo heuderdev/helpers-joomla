@@ -25,11 +25,18 @@ Snippets: `vigia-form`, `vigia-campo`, `vigia-money`, `vigia-alpine`, `vigia-upl
 
 ## Instalar
 
+O pacote pronto está no repositório: `vscode-vigia-vitrine/vigia-vitrine-intellisense-1.1.0.vsix`.
+
+```bash
+code --install-extension vscode-vigia-vitrine/vigia-vitrine-intellisense-1.1.0.vsix
+```
+
+Para gerar o pacote de novo (depois de mudar a extensão, o Vigia.js ou o Vitrine.js):
+
 ```bash
 cd vscode-vigia-vitrine
 npm install
 npm run package
-code --install-extension vigia-vitrine-intellisense-1.1.0.vsix
 ```
 
 Ou, no VS Code: **Extensões → … → Instalar do VSIX**.
@@ -37,7 +44,7 @@ Ou, no VS Code: **Extensões → … → Instalar do VSIX**.
 No **Cursor** (testado no 3.35), é o mesmo `.vsix`:
 
 ```bash
-cursor --install-extension vigia-vitrine-intellisense-1.1.0.vsix
+cursor --install-extension vscode-vigia-vitrine/vigia-vitrine-intellisense-1.1.0.vsix
 ```
 
 Ou pela paleta de comandos: **Extensions: Install from VSIX…**.
