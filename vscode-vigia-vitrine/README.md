@@ -1,6 +1,6 @@
 # Vigia.js & Vitrine.js IntelliSense
 
-Extensão do VS Code para os dois scripts de front dos helpers: **Vigia.js** (formulários) e **Vitrine.js** (listagens).
+Extensão do VS Code (e do Cursor) para os dois scripts de front dos helpers, **Vigia.js** (formulários) e **Vitrine.js** (listagens), e para as regras do **ValidationHelper** no PHP.
 
 ## O que ela entende
 
@@ -15,7 +15,11 @@ Extensão do VS Code para os dois scripts de front dos helpers: **Vigia.js** (fo
 | Alpine | `x-data="vigia({ … })"` com as opções, `error`, `hasError`, `loading`… nas expressões, campos em `error('…')`, `x-mask:cpf`, `@vigia:success`, `@vitrine:loaded`. |
 | JSON nos atributos | `data-vigia='{…}'`, `data-vigia-rules='{…}'`, `data-vigia-labels`, `-messages`, `-errors`. |
 | Arquivos `.js` / `.ts` | Os tipos de `types/vigia.d.ts` e `types/vitrine.d.ts` entram sozinhos (plugin do TS server): autocompletar, assinaturas, documentação e checagem, sem `jsconfig` nem `/// <reference>`. Regras dentro de textos também. |
-| Passar o mouse | Documentação de atributos, regras, máscaras, formatos e membros da API. |
+| PHP: `ValidationHelper` | As 55 regras que o PHP valida (as só do navegador, como `confirmed`, ficam de fora) em `validate()`, `passes()`, `fails()` e `clientConfig()`; em variáveis (`$regras = [...]`, `$this->rules`, ou a variável passada a `validate()`); e na chave `'rules'` das opções (ex.: `SheetToTableHelper`). Vale para texto (`'required\|cpf'`), lista (`['required', 'email']`) e regra como chave (`'unique' => fn (...)`), com `array(...)` ou `[...]`. Parâmetros como `same:` e `required_if:` sugerem os campos do próprio array. |
+| PHP: mensagens e rótulos | Nas mensagens, as chaves `'regra'` e `'campo.regra'` (escolha o campo e a regra vem em seguida) e os marcadores `:field`, `:value`, `:min`, `:max`, `:other` e `:date`. Nos rótulos, os campos. Funciona nos argumentos de `validate()`, em `setCustomMessages()`/`setLabels()` e nas chaves `'messages'`/`'labels'`. |
+| Passar o mouse | Documentação de atributos, regras (no PHP, a versão do ValidationHelper), máscaras, formatos e membros da API. |
+
+Dentro de um texto, a lista abre sozinha ao digitar `'`, `|`, `:` ou `,`. Se ela fechar no meio de uma palavra, **Ctrl+Espaço** reabre (o VS Code não sugere dentro de textos por padrão).
 
 Snippets: `vigia-form`, `vigia-campo`, `vigia-money`, `vigia-alpine`, `vigia-upload`, `vitrine`, `vitrine-acao`, `vitrine-lote`, `vigia-scripts` (PHP) e, no JS, `vigia.form`, `vigia.http.post`, `vigia.http.get`, `vigia.validate`, `vigia.rules.add`, `vitrine.create`, `vitrine.formats.add`.
 
@@ -25,7 +29,7 @@ Snippets: `vigia-form`, `vigia-campo`, `vigia-money`, `vigia-alpine`, `vigia-upl
 cd vscode-vigia-vitrine
 npm install
 npm run package
-code --install-extension vigia-vitrine-intellisense-1.0.0.vsix
+code --install-extension vigia-vitrine-intellisense-1.1.0.vsix
 ```
 
 Ou, no VS Code: **Extensões → … → Instalar do VSIX**.
@@ -33,7 +37,7 @@ Ou, no VS Code: **Extensões → … → Instalar do VSIX**.
 No **Cursor** (testado no 3.35), é o mesmo `.vsix`:
 
 ```bash
-cursor --install-extension vigia-vitrine-intellisense-1.0.0.vsix
+cursor --install-extension vigia-vitrine-intellisense-1.1.0.vsix
 ```
 
 Ou pela paleta de comandos: **Extensions: Install from VSIX…**.
@@ -45,7 +49,7 @@ Para desenvolver: abra a pasta `vscode-vigia-vitrine`, rode `npm run build` e ap
 | Configuração | Padrão | O que faz |
 |---|---|---|
 | `vigiaVitrine.typescriptPlugin.enable` | `true` | Tipos de Vigia/Vitrine em todo `.js`/`.ts`. Projetos que já têm `vigia.d.ts`/`vitrine.d.ts` não recebem uma segunda cópia. |
-| `vigiaVitrine.languages` | `["html", "php", "blade"]` | Onde os atributos e o JS embutido são completados. |
+| `vigiaVitrine.languages` | `["html", "php", "blade"]` | Onde os atributos e o JS embutido são completados. Tirar `php` desliga também as regras do ValidationHelper. |
 | `vigiaVitrine.ruleStringsInJs` | `true` | Regras dentro de textos em `.js`/`.ts`. |
 | `vigiaVitrine.docsBaseUrl` | `""` | URL da pasta `docs/` publicada: a documentação ao passar o mouse ganha um link para a seção certa. |
 
@@ -54,7 +58,7 @@ Para desenvolver: abra a pasta `vscode-vigia-vitrine`, rode `npm run build` e ap
 - **`src/catalog.js`**: atributos, regras, máscaras, formatos, eventos e o componente Alpine, tirados de `js/vigia.js`, `js/vitrine.js` e das páginas em `docs/`.
 - **`scripts/build.js`**: lê `../types/*.d.ts` com o compilador do TypeScript e gera `data/api.json` (a API JS usada dentro de `<script>` em HTML/PHP) e instala o plugin em `node_modules/vigia-vitrine-ts-plugin`.
 - **`ts-plugin/`**: plugin do TS server que acrescenta os `.d.ts` a cada projeto JS/TS.
-- **`src/engine.js`**: o motor (sem dependência do VS Code); **`src/providers.js`** liga o motor ao editor.
+- **`src/engine.js`**: o motor (sem dependência do VS Code), com um leitor de PHP próprio (strings, comentários, heredoc, `[...]` e `array(...)`) para achar regras, mensagens e rótulos; **`src/providers.js`** liga o motor ao editor.
 
 ### Ao mudar o Vigia.js ou o Vitrine.js
 

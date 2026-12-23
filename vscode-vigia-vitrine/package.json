@@ -1,8 +1,8 @@
 {
   "name": "vigia-vitrine-intellisense",
-  "displayName": "Vigia.js & Vitrine.js IntelliSense",
-  "description": "Autocompletar, documentação ao passar o mouse e snippets do Vigia.js (formulários) e do Vitrine.js (listagens) dos helpers Joomla: API JS, opções, atributos data-*, regras, máscaras, formatos e eventos, em HTML, PHP e JS.",
-  "version": "1.0.0",
+  "displayName": "Vigia.js, Vitrine.js & ValidationHelper IntelliSense",
+  "description": "Autocompletar, documentação ao passar o mouse e snippets do Vigia.js (formulários) e do Vitrine.js (listagens) dos helpers Joomla, e das regras, mensagens e rótulos do ValidationHelper no PHP: API JS, opções, atributos data-*, regras, máscaras, formatos e eventos, em HTML, PHP e JS.",
+  "version": "1.1.0",
   "publisher": "helpers-joomla",
   "license": "UNLICENSED",
   "private": true,
@@ -18,7 +18,8 @@
     "vitrine",
     "joomla",
     "validation",
-    "autocomplete"
+    "autocomplete",
+    "php"
   ],
   "main": "./extension.js",
   "activationEvents": [
@@ -55,7 +56,7 @@
             "php",
             "blade"
           ],
-          "description": "Linguagens com autocompletar de atributos data-* e de JS dentro de <script> e de atributos do Alpine."
+          "description": "Linguagens com autocompletar de atributos data-*, de JS dentro de <script> e de atributos do Alpine. Em php, também as regras, mensagens e rótulos do ValidationHelper."
         },
         "vigiaVitrine.ruleStringsInJs": {
           "type": "boolean",

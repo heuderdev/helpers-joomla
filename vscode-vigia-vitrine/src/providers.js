@@ -14,7 +14,7 @@ const KINDS = {
     field: vscode.CompletionItemKind.Variable
 };
 
-const DOC_PAGES = { vigia: 'vigia-js.html', vitrine: 'vitrine-js.html' };
+const DOC_PAGES = { vigia: 'vigia-js.html', vitrine: 'vitrine-js.html', validation: 'validation-helper.html' };
 
 /** Aspas, barra das regras, dois-pontos, vírgula, ponto, hífen, @ e ( abrem a lista sozinhos. */
 const TRIGGERS = ['"', "'", '|', ':', ',', '.', '-', '@', '(', '{'];

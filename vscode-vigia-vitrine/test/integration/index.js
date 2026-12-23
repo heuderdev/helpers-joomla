@@ -83,6 +83,36 @@ async function run() {
     check('PHP: instância inferida no <script>', (await labelsAt(php, '/*I*/')).includes('showErrors'));
     check('PHP: documentação ao passar o mouse', /Ativa o Vigia/.test(await hoverText(php, 'data-vigia ')));
 
+    // Controller PHP: regras, mensagens e rótulos do ValidationHelper
+    const controllerFile = path.join(dir, 'ClienteController.php');
+    fs.writeFileSync(controllerFile, [
+        '<?php',
+        'class LojaControllerCliente extends JControllerLegacy',
+        '{',
+        '    public function salvar()',
+        '    {',
+        '        $regras = [',
+        "            'cpf'      => 'required|/*V*/',",
+        "            'senha'    => 'required|min_length:8',",
+        "            'confirma' => 'same:/*S*/',",
+        "            'email'    => ['required', 'email', 'unique' => fn ($v) => true],",
+        '        ];',
+        "        $r = ValidationHelper::validate($_POST, $regras, ['/*K*/' => 'x', 'required' => 'O :/*T*/'], ['/*L*/' => 'CPF']);",
+        '    }',
+        '}'
+    ].join('\n'));
+    const controller = await vscode.workspace.openTextDocument(controllerFile);
+    await vscode.window.showTextDocument(controller);
+    const regras = await labelsAt(controller, '/*V*/');
+    check('Controller: regras do ValidationHelper em $regras', regras.includes('cpf_cnpj') && regras.includes('max_length'));
+    check('Controller: regra só do navegador fica de fora', !regras.includes('confirmed'));
+    check('Controller: same: sugere campos do array', (await labelsAt(controller, '/*S*/')).includes('senha'));
+    const chaves = await labelsAt(controller, '/*K*/');
+    check('Controller: chaves de mensagens (campo. e regras)', chaves.includes('cpf') && chaves.includes('required'));
+    check('Controller: marcadores nas mensagens', (await labelsAt(controller, '/*T*/')).includes(':field'));
+    check('Controller: chaves de rótulos', (await labelsAt(controller, '/*L*/')).includes('confirma'));
+    check('Controller: hover na regra', /Recebe uma função/.test(await hoverText(controller, "'unique'")));
+
     // HTML puro: lista da Vitrine, Alpine e <script>
     const htmlFile = path.join(dir, 'lista.html');
     fs.writeFileSync(htmlFile, [

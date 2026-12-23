@@ -252,3 +252,82 @@ test('nomes dos parâmetros das assinaturas', () => {
     assert.deepEqual(paramNames('transform(this: X, item: T, index: number): T'), ['item', 'index']);
     assert.deepEqual(paramNames('onState(estado: VigiaState) => void'), ['estado']);
 });
+
+// ---------------------------------------------------------------------------
+// PHP: ValidationHelper
+// ---------------------------------------------------------------------------
+
+const VALIDA = "<?php\nValidationHelper::validate($_POST, ";
+
+test('PHP: regras nos argumentos de validate/passes/fails/clientConfig', () => {
+    let r = at(VALIDA + "['nome' => 'required|max_le¦']);");
+    assert.ok(r.labels.includes('max_length'));
+    assert.equal(r.result.from, r.offset - 'max_le'.length);
+    assert.ok(!r.labels.includes('required'), 'regra já usada sai da lista');
+    assert.ok(at("<?php\nif (ValidationHelper::fails($d, ['a' => 'c¦'])) {}").labels.includes('cpf'));
+    assert.ok(at("<?php\n$cfg = ValidationHelper::clientConfig(['a' => 'em¦']);").labels.includes('email'));
+    assert.ok(at("<?php\n\\ValidationHelper::passes($d, array('a' => 'req¦'));").labels.includes('required'), 'array() e barra inicial');
+});
+
+test('PHP: só regras que o ValidationHelper conhece', () => {
+    const { labels } = at(VALIDA + "['a' => '¦']);");
+    assert.ok(labels.includes('unique') && labels.includes('file_size'));
+    for (const soNavegador of ['confirmed', 'remote', 'password', 'placa']) {
+        assert.ok(!labels.includes(soNavegador), soNavegador + ' é só do Vigia.js');
+    }
+});
+
+test('PHP: forma de lista, regra como chave e parâmetros', () => {
+    assert.ok(at(VALIDA + "['email' => ['required', 'em¦']]);").labels.includes('email'));
+    assert.ok(at(VALIDA + "['email' => ['required', 'max_length' => 150, 'uni¦' => fn ($v) => true]]);").labels.includes('unique'));
+    assert.deepEqual(at(VALIDA + "['foto' => ['file_size' => '¦']]);").labels.slice(0, 2), ['500K', '1M']);
+    assert.ok(at(VALIDA + "['doc' => 'required|date:¦']);").labels.includes('d/m/Y'));
+});
+
+test('PHP: parâmetro de campo sugere os campos do próprio array', () => {
+    const { labels } = at(VALIDA + "[\n  'senha' => 'required',\n  'confirma' => 'same:¦',\n  'tipo' => 'in:pf,pj',\n]);");
+    assert.deepEqual(labels.sort(), ['confirma', 'senha', 'tipo']);
+});
+
+test('PHP: variáveis e chaves de opções com regras', () => {
+    assert.ok(at("<?php\nclass C {\n  public function salvar() {\n    $regras = [\n      'cpf' => 'required|c¦'\n    ];\n  }\n}").labels.includes('cpf'));
+    assert.ok(at("<?php\n$this->rules = ['a' => 'req¦'];").labels.includes('required'));
+    assert.ok(at("<?php\n$cfg = ['a' => 'req¦'];\n$r = ValidationHelper::validate($d, $cfg);").labels.includes('required'), 'variável passada a validate()');
+    assert.ok(at("<?php\nSheetToTableHelper::import($f, '#__t', ['rules' => ['status' => 'required|i¦']]);").labels.includes('in'));
+    assert.equal(at("<?php\n$x = ['nome' => 'req¦'];").result, null, 'array qualquer não vira regra');
+});
+
+test('PHP: mensagens (campo.regra e marcadores) e rótulos', () => {
+    let r = at(VALIDA + "['email' => 'required|email'], ['¦' => 'x']);");
+    assert.ok(r.labels.includes('email') && r.labels.includes('required'));
+    assert.equal(r.result.items.find((i) => i.label === 'email' && i.kind === 'field').insertText, 'email.');
+    r = at(VALIDA + "['email' => 'required|email'], ['email.uni¦' => 'x']);");
+    assert.ok(r.labels.includes('unique'));
+    assert.equal(r.result.from, r.offset - 'uni'.length);
+    assert.deepEqual(at(VALIDA + "['a' => 'required'], ['required' => 'O :fi¦']);").labels.slice(0, 2), [':field', ':value']);
+    assert.deepEqual(at("<?php\n$regras = ['nome' => 'required'];\nValidationHelper::validate($d, $regras, [], ['¦' => 'Nome']);").labels, ['nome']);
+    assert.ok(at("<?php\nValidationHelper::setCustomMessages(['¦' => 'x']);").labels.includes('required'));
+});
+
+test('PHP: texto que já parece regra, comentários e textos comuns', () => {
+    assert.ok(at("<?php\n$x = foo('required|cp¦');").labels.includes('cpf'));
+    assert.equal(at("<?php\n// ValidationHelper::validate($d, ['a' => 'req¦").result, null);
+    assert.equal(at("<?php\n# ['a' => 'req¦").result, null);
+    assert.equal(at("<?php\n$sql = 'SELECT a|b¦';").result, null);
+    assert.equal(at("<?php\n$x = <<<TXT\nrequired|\nTXT;\n$y = 'a¦';").result, null, 'heredoc não confunde');
+    assert.equal(at("<?php ValidationHelper::validate($d, ['a' => 'b']); ?><p>req¦</p>").result, null, 'fora do PHP');
+});
+
+test('PHP: hover nas regras, com a documentação do PHP', () => {
+    assert.match(hoverAt(VALIDA + "['a' => 'required|betw¦een:1,5']);").doc, /Entre dois limites/);
+    const unique = hoverAt(VALIDA + "['a' => ['uni¦que' => fn ($v) => true]]);").doc;
+    assert.match(unique, /function \(\$valor, \$dados, \$campo\)/);
+    assert.match(unique, /Só o PHP confere/);
+    assert.match(hoverAt(VALIDA + "['a' => 'required'], ['required' => 'O :fie¦ld']);").doc, /Rótulo do campo/);
+});
+
+test('PHP: ordenação acima das sugestões de outras extensões', () => {
+    const { result } = at(VALIDA + "['a' => 'required|¦']);");
+    assert.ok(result.items.every((i) => i.sortText.startsWith(' ')), 'sortText começa com espaço (antes de "$")');
+    assert.ok(' 0cpf' < '$_POST');
+});

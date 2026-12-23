@@ -36,6 +36,33 @@ const CALL_OBJECTS = [
     { callee: /\.(showErrors|setErrors)$/, args: { 0: '#fields' } }
 ];
 
+/** Chamadas do ValidationHelper: qual argumento é regras, mensagens ou rótulos. */
+const PHP_CALLS = (() => {
+    const full = { args: { 1: 'rules', 2: 'messages', 3: 'labels' }, rulesArg: 1 };
+    return {
+        'ValidationHelper::validate': full,
+        'ValidationHelper::passes': full,
+        'ValidationHelper::fails': full,
+        'ValidationHelper::clientConfig': { args: { 0: 'rules', 1: 'messages', 2: 'labels' }, rulesArg: 0 },
+        'ValidationHelper::setMessages': { args: { 0: 'messages' } },
+        'ValidationHelper::setCustomMessages': { args: { 0: 'messages' } },
+        'ValidationHelper::setLabels': { args: { 0: 'labels' } }
+    };
+})();
+
+/** Chaves de opções que guardam regras, mensagens ou rótulos (SheetToTableHelper, CsvHelper...). */
+const PHP_KEYS = { rules: 'rules', regras: 'rules', messages: 'messages', mensagens: 'messages', labels: 'labels', rotulos: 'labels' };
+
+/** Marcadores aceitos nas mensagens do ValidationHelper. */
+const PHP_MARKERS = [
+    { name: 'field', doc: 'Rótulo do campo.', rules: 'todas' },
+    { name: 'value', doc: 'O parâmetro da regra.', rules: 'min, max, min_length, max_length, length, file_size' },
+    { name: 'min', doc: 'Limite mínimo.', rules: 'between' },
+    { name: 'max', doc: 'Limite máximo.', rules: 'between' },
+    { name: 'other', doc: 'Rótulo do outro campo.', rules: 'same, different, required_with' },
+    { name: 'date', doc: 'Rótulo do campo de referência, ou a data ("hoje", "amanhã"...).', rules: 'after, before, after_or_equal, before_or_equal' }
+];
+
 function createEngine(catalog, api) {
     const rulesByName = new Map(catalog.rules.map((r) => [r.name, r]));
     const masksByName = new Map(catalog.masks.map((m) => [m.name, m]));
@@ -47,14 +74,17 @@ function createEngine(catalog, api) {
     // Itens
     // -------------------------------------------------------------------
 
-    function ruleItems(token, used) {
+    function ruleItems(token, used, options) {
+        const php = !!(options && options.php);
         return catalog.rules
-            .filter((rule) => !used.has(rule.name))
+            .filter((rule) => !used.has(rule.name) && (!php || rule.server))
             .map((rule) => ({
                 label: rule.name,
                 kind: 'rule',
-                detail: (rule.params ? rule.name + ':' + rule.params : rule.name) + (rule.server ? '' : '  (só no navegador)'),
-                doc: ruleDoc(rule),
+                detail: (rule.params ? rule.name + ':' + rule.params : rule.name) + (rule.server || php ? '' : '  (só no navegador)'),
+                doc: php ? phpRuleDoc(rule) : ruleDoc(rule),
+                lib: php ? 'validation' : undefined,
+                anchor: php ? rule.phpAnchor || 'catalogo' : undefined,
                 insertText: rule.snippet ? rule.name + ':' + rule.snippet : (rule.params && rule.values ? rule.name + ':' : rule.name),
                 snippet: !!rule.snippet,
                 retrigger: !rule.snippet && !!rule.values && !!rule.params,
@@ -65,6 +95,15 @@ function createEngine(catalog, api) {
     function ruleDoc(rule) {
         const lines = ['**' + rule.name + '**' + (rule.params ? ' `:' + rule.params + '`' : ''), '', rule.doc];
         lines.push('', rule.server ? '_Também validada no PHP (ValidationHelper)._' : '_Só no navegador: valide também no PHP._');
+        return lines.join('\n');
+    }
+
+    /** Documentação da regra vista do PHP (ValidationHelper). */
+    function phpRuleDoc(rule) {
+        const lines = ['**' + rule.name + '**' + (rule.params ? ' `:' + rule.params + '`' : ''), '', rule.phpDoc || rule.doc];
+        if (rule.browser === false) {
+            lines.push('', '_Só o PHP confere: o Vigia.js deixa passar no navegador._');
+        }
         return lines.join('\n');
     }
 
@@ -266,7 +305,7 @@ function createEngine(catalog, api) {
 
         const masked = maskServerCode(text);
         if (masked.isServerCode(offset)) {
-            return null;
+            return phpCompletion(text, offset, masked.rangeAt(offset));
         }
         const code = masked.text;
         const ctx = pageContext(code);
@@ -354,7 +393,7 @@ function createEngine(catalog, api) {
     }
 
     /** Regras num texto 'required|min:3|…' (data-rules ou string JS). */
-    function ruleStringCompletion(value, offset, ctx) {
+    function ruleStringCompletion(value, offset, ctx, options) {
         const pipe = value.lastIndexOf('|');
         const token = value.slice(pipe + 1);
         const tokenStart = offset - token.length;
@@ -368,7 +407,7 @@ function createEngine(catalog, api) {
             return { from, to: offset, items: ruleParamItems(ruleName, ctx) };
         }
         used.delete(token.trim());
-        return { from: tokenStart, to: offset, items: ruleItems(token, used) };
+        return { from: tokenStart, to: offset, items: ruleItems(token, used, options) };
     }
 
     /**
@@ -569,6 +608,227 @@ function createEngine(catalog, api) {
     }
 
     // -------------------------------------------------------------------
+    // PHP: regras, mensagens e rótulos do ValidationHelper
+    // -------------------------------------------------------------------
+
+    /**
+     * Cursor dentro de um texto PHP: regras ('required|cpf'), chaves de mensagens e rótulos.
+     * A ordenação começa com espaço para ficar acima do que outras extensões de PHP (Intelephense,
+     * cujo sortText começa com "$") sugerem no mesmo texto.
+     */
+    function phpCompletion(text, offset, range) {
+        const result = phpCompletionItems(text, offset, range);
+        if (result) {
+            result.items = result.items.map((item) => Object.assign({}, item, { sortText: ' ' + (item.sortText || item.label) }));
+        }
+        return result;
+    }
+
+    function phpCompletionItems(text, offset, range) {
+        if (!range) {
+            return null;
+        }
+        const open = /^<\?(?:php\b|=)?/i.exec(text.slice(range[0], range[0] + 6));
+        const base = range[0] + (open ? open[0].length : 0);
+        if (offset < base) {
+            return null;
+        }
+        const php = analyzePhp(text.slice(base, offset));
+        if (!php || !php.string) {
+            return null;
+        }
+        const code = php.code;
+        const value = code.slice(php.string.start);
+        const from = offset - value.length;
+        const stack = php.stack;
+        const index = stack.length - 1;
+        const top = stack[index];
+        const options = { php: true };
+
+        if (top && top.char === '[') {
+            const keyText = code.slice(top.lastSep + 1, php.string.start - 1);
+            const atKey = /^\s*$/.test(keyText);
+            const keyed = /^\s*(['"])([^'"]*)\1\s*=>\s*$/.exec(keyText);
+            const role = phpArrayRole(php, index, text, base);
+
+            if (role && role.kind === 'rules' && keyed) {
+                return ruleStringCompletion(value, offset, phpFieldContext(text, role), options);
+            }
+            const parentRole = index > 0 && stack[index - 1].char === '[' ? phpArrayRole(php, index - 1, text, base) : null;
+            if (parentRole && parentRole.kind === 'rules' && isArrayValue(code, stack[index - 1], top)) {
+                // 'campo' => ['required', 'max_length:150', 'in' => '…']
+                if (atKey) {
+                    return ruleStringCompletion(value, offset, phpFieldContext(text, parentRole), options);
+                }
+                if (keyed) {
+                    return { from, to: offset, items: ruleParamItems(keyed[2], phpFieldContext(text, parentRole)) };
+                }
+            }
+            if (role && role.kind === 'messages') {
+                if (atKey) {
+                    return messageKeyCompletion(value, offset, phpFieldContext(text, role));
+                }
+                const marker = /:(\w*)$/.exec(value);
+                if (keyed && marker) {
+                    return { from: offset - marker[0].length, to: offset, items: messageMarkerItems() };
+                }
+            }
+            if (role && role.kind === 'labels' && atKey) {
+                return { from, to: offset, items: fieldItems(phpFieldContext(text, role), false) };
+            }
+        }
+
+        // 'required|cpf' fora de um contexto conhecido: só se já parece uma lista de regras.
+        if (/\|/.test(value)) {
+            const first = value.split('|')[0].split(':')[0];
+            const rule = rulesByName.get(first);
+            if (rule && rule.server) {
+                return ruleStringCompletion(value, offset, phpFieldContext(text, null), options);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Papel do array aberto em php.stack[index]: { kind: 'rules'|'messages'|'labels', ... } ou null.
+     * Pela chamada (ValidationHelper::validate($d, [...])), pela chave ('rules' => [...]) ou pela
+     * variável ($regras = [...], ou uma variável passada a validate()).
+     */
+    function phpArrayRole(php, index, text, base) {
+        const entry = php.stack[index];
+        const parent = php.stack[index - 1];
+        const code = php.code;
+
+        if (parent && parent.char === '(') {
+            const call = phpCalleeBefore(code, parent.pos);
+            const roles = call && PHP_CALLS[call];
+            if (roles && roles.args[entry.argIndex]) {
+                return { kind: roles.args[entry.argIndex], callOpen: base + parent.pos, rulesArg: roles.rulesArg };
+            }
+            return null;
+        }
+        if (parent && parent.char === '[') {
+            const keyText = code.slice(parent.lastSep + 1, arrayKeywordStart(code, entry.pos));
+            const key = /(['"])([^'"]+)\1\s*=>\s*$/.exec(keyText);
+            const kind = key && PHP_KEYS[key[2].toLowerCase()];
+            return kind ? { kind, open: base + entry.pos, parentOpen: base + parent.pos } : null;
+        }
+        // Começo de instrução: $regras = [ … ]  /  $this->rules = [ … ]  /  protected $rules = [ … ]
+        const before = code.slice(0, arrayKeywordStart(code, entry.pos));
+        const statement = before.slice(Math.max(before.lastIndexOf(';'), before.lastIndexOf('{'), before.lastIndexOf('}')) + 1);
+        const variable = /(?:\$this->|\$|::\$)(\w+)\s*=\s*$/.exec(statement);
+        if (variable) {
+            const kind = phpVariableRole(variable[1], text);
+            return kind ? { kind, open: base + entry.pos } : null;
+        }
+        return null;
+    }
+
+    /** Campos conhecidos para parâmetros (same:, required_if:) e chaves de mensagens/rótulos. */
+    function phpFieldContext(text, role) {
+        let fields = null;
+        return {
+            fields() {
+                if (fields) {
+                    return fields;
+                }
+                let open = null;
+                if (role && role.kind === 'rules') {
+                    open = role.open !== undefined ? role.open : null;
+                    if (open === null && role.callOpen !== undefined) {
+                        const args = phpScan(text, role.callOpen).args;
+                        open = resolvePhpArray(text, args[role.rulesArg]);
+                    }
+                } else if (role && role.callOpen !== undefined && role.rulesArg !== undefined) {
+                    const args = phpScan(text, role.callOpen).args;
+                    open = resolvePhpArray(text, args[role.rulesArg]);
+                } else if (role && role.parentOpen !== undefined) {
+                    const sibling = phpScan(text, role.parentOpen).entries.find((e) => PHP_KEYS[e.key.toLowerCase()] === 'rules');
+                    open = sibling ? resolvePhpArray(text, sibling.valueStart) : null;
+                }
+                if (open === null) {
+                    open = firstRulesVariableArray(text);
+                }
+                const keys = open === null ? [] : phpScan(text, open).entries.map((e) => e.key);
+                const html = harvestFields(maskServerCode(text).text);
+                fields = Array.from(new Set(keys.concat(html)));
+                return fields;
+            }
+        };
+    }
+
+    function messageKeyCompletion(value, offset, ctx) {
+        const dot = value.lastIndexOf('.');
+        const fields = ctx.fields();
+        if (dot > 0 && fields.includes(value.slice(0, dot))) {
+            return {
+                from: offset - (value.length - dot - 1),
+                to: offset,
+                items: ruleItems('', new Set(), { php: true }).map((item) => Object.assign(item, { detail: 'mensagem de ' + value.slice(0, dot) + ' nesta regra' }))
+            };
+        }
+        const items = fields.map((field) => ({
+            label: field,
+            kind: 'field',
+            detail: 'campo.regra: mensagem só deste campo',
+            insertText: field + '.',
+            retrigger: true,
+            sortText: '0' + field
+        }));
+        for (const item of ruleItems('', new Set(), { php: true })) {
+            items.push(Object.assign(item, { detail: 'mensagem desta regra em todos os campos', sortText: '1' + item.label }));
+        }
+        return { from: offset - value.length, to: offset, items };
+    }
+
+    function messageMarkerItems() {
+        return PHP_MARKERS.map((m) => ({
+            label: ':' + m.name,
+            kind: 'value',
+            detail: m.doc,
+            doc: '**:' + m.name + '**\n\n' + m.doc + (m.rules ? '\n\nRegras: ' + m.rules : ''),
+            lib: 'validation',
+            anchor: 'mensagens'
+        }));
+    }
+
+    /** O array em `inner` é o valor de uma chave de `outer` ('campo' => [ … ]). */
+    function isArrayValue(code, outer, inner) {
+        return /(['"])[^'"]*\1\s*=>\s*$/.test(code.slice(outer.lastSep + 1, arrayKeywordStart(code, inner.pos)));
+    }
+
+    /** Nome de variável que guarda regras, mensagens ou rótulos. */
+    function phpVariableRole(name, text) {
+        for (const [kind, names] of Object.entries(phpCallVariables(text))) {
+            if (names.has(name)) {
+                return kind;
+            }
+        }
+        if (/^(\w*_)?(rules?|regras?|validacao|validation)(_\w*)?$/i.test(name)) {
+            return 'rules';
+        }
+        if (/^(\w*_)?(messages?|mensagens?)(_\w*)?$/i.test(name)) {
+            return 'messages';
+        }
+        if (/^(\w*_)?(labels?|rotulos?)(_\w*)?$/i.test(name)) {
+            return 'labels';
+        }
+        return null;
+    }
+
+    /** Primeiro "$regras = [" (ou $rules) do arquivo, para achar os campos quando não há outro jeito. */
+    function firstRulesVariableArray(text) {
+        const re = /\$(?:this->)?(\w+)\s*=\s*(\[|array\s*\()/g;
+        let match;
+        while ((match = re.exec(text))) {
+            if (phpVariableRole(match[1], text) === 'rules') {
+                return match.index + match[0].length - 1;
+            }
+        }
+        return null;
+    }
+
+    // -------------------------------------------------------------------
     // Documentação ao passar o mouse
     // -------------------------------------------------------------------
 
@@ -730,7 +990,7 @@ function maskServerCode(text) {
         ranges.push([match.index, match.index + match[0].length, match[0].endsWith('?>')]);
     }
     if (!ranges.length) {
-        return { text, isServerCode: () => false };
+        return { text, isServerCode: () => false, rangeAt: () => null };
     }
     let out = '';
     let last = 0;
@@ -741,7 +1001,8 @@ function maskServerCode(text) {
     out += text.slice(last);
     return {
         text: out,
-        isServerCode: (offset) => ranges.some(([start, end, closed]) => offset > start && (offset < end || (!closed && offset <= end)))
+        isServerCode: (offset) => ranges.some(([start, end, closed]) => offset > start && (offset < end || (!closed && offset <= end))),
+        rangeAt: (offset) => ranges.find(([start, end, closed]) => offset > start && (offset < end || (!closed && offset <= end))) || null
     };
 }
 
@@ -897,6 +1158,203 @@ function analyzeJs(code) {
     return { code, string: null, stack };
 }
 
+/**
+ * Lê PHP até o cursor. Devolve { code, string, stack } como analyzeJs: string = texto aberto no
+ * cursor; stack = parênteses/colchetes/chaves abertos (array(…) conta como '[').
+ */
+function analyzePhp(code) {
+    const stack = [];
+    let i = 0;
+    while (i < code.length) {
+        const ch = code[i];
+        const next = code[i + 1];
+        if ((ch === '/' && next === '/') || (ch === '#' && next !== '[')) {
+            const end = code.indexOf('\n', i);
+            if (end < 0) {
+                return null;
+            }
+            i = end + 1;
+            continue;
+        }
+        if (ch === '/' && next === '*') {
+            const end = code.indexOf('*/', i + 2);
+            if (end < 0) {
+                return null;
+            }
+            i = end + 2;
+            continue;
+        }
+        if (ch === '<' && code.startsWith('<<<', i)) {
+            const heredoc = /^<<<[ \t]*(['"]?)([A-Za-z_]\w*)\1\r?\n/.exec(code.slice(i));
+            if (heredoc) {
+                const rest = code.slice(i + heredoc[0].length);
+                const close = new RegExp('^[ \\t]*' + heredoc[2] + '\\b', 'm').exec(rest);
+                if (!close) {
+                    return null;
+                }
+                i += heredoc[0].length + close.index + close[0].length;
+                continue;
+            }
+        }
+        if (ch === '"' || ch === "'") {
+            let j = i + 1;
+            while (j < code.length && code[j] !== ch) {
+                if (code[j] === '\\') {
+                    j++;
+                }
+                j++;
+            }
+            if (j >= code.length) {
+                return { code, string: { start: i + 1, quote: ch }, stack };
+            }
+            i = j + 1;
+            continue;
+        }
+        if (ch === '(' || ch === '[' || ch === '{') {
+            const parent = stack[stack.length - 1];
+            const isArray = ch === '[' || (ch === '(' && /\barray\s*$/i.test(code.slice(Math.max(0, i - 12), i)));
+            stack.push({ char: isArray ? '[' : ch, pos: i, commas: 0, lastSep: i, argIndex: parent ? parent.commas : 0 });
+        } else if (ch === ')' || ch === ']' || ch === '}') {
+            stack.pop();
+        } else if (ch === ',' && stack.length) {
+            const top = stack[stack.length - 1];
+            top.commas++;
+            top.lastSep = i;
+        }
+        i++;
+    }
+    return { code, string: null, stack };
+}
+
+/** "ValidationHelper::validate" antes do "(" em pos (sem namespace), ou null. */
+function phpCalleeBefore(code, pos) {
+    const match = /(?:\\?[A-Za-z_]\w*\\)*([A-Za-z_]\w*)\s*::\s*([A-Za-z_]\w*)\s*$/.exec(code.slice(Math.max(0, pos - 200), pos));
+    return match ? match[1] + '::' + match[2] : null;
+}
+
+/** Posição do "array" de "array(" (ou a do próprio "[") para olhar o que vem antes do array. */
+function arrayKeywordStart(code, pos) {
+    if (code[pos] !== '(') {
+        return pos;
+    }
+    const match = /\barray\s*$/i.exec(code.slice(Math.max(0, pos - 12), pos));
+    return match ? pos - match[0].length : pos;
+}
+
+/**
+ * Percorre o array/chamada aberto em text[open] até o fechamento. Devolve
+ * { entries: [{ key, valueStart }], args: [início de cada argumento] } do primeiro nível.
+ */
+function phpScan(text, open) {
+    const entries = [];
+    const args = [];
+    let depth = 0;
+    let argStart = open + 1;
+    let lastString = null;
+    let i = open + 1;
+    const skipSpaces = (k) => {
+        while (k < text.length && /\s/.test(text[k])) {
+            k++;
+        }
+        return k;
+    };
+    args.push(skipSpaces(argStart));
+    while (i < text.length) {
+        const ch = text[i];
+        const next = text[i + 1];
+        if ((ch === '/' && next === '/') || (ch === '#' && next !== '[')) {
+            const end = text.indexOf('\n', i);
+            i = end < 0 ? text.length : end + 1;
+            continue;
+        }
+        if (ch === '/' && next === '*') {
+            const end = text.indexOf('*/', i + 2);
+            i = end < 0 ? text.length : end + 2;
+            continue;
+        }
+        if (ch === '"' || ch === "'") {
+            let j = i + 1;
+            while (j < text.length && text[j] !== ch) {
+                if (text[j] === '\\') {
+                    j++;
+                }
+                j++;
+            }
+            if (depth === 0) {
+                lastString = { value: text.slice(i + 1, j), end: j + 1 };
+            }
+            i = j + 1;
+            continue;
+        }
+        if (ch === '(' || ch === '[' || ch === '{') {
+            depth++;
+        } else if (ch === ')' || ch === ']' || ch === '}') {
+            if (depth === 0) {
+                break;
+            }
+            depth--;
+        } else if (depth === 0 && ch === ',') {
+            args.push(skipSpaces(i + 1));
+            lastString = null;
+        } else if (depth === 0 && ch === '=' && next === '>') {
+            if (lastString && /^\s*$/.test(text.slice(lastString.end, i))) {
+                entries.push({ key: lastString.value, valueStart: skipSpaces(i + 2) });
+            }
+            lastString = null;
+            i += 2;
+            continue;
+        }
+        i++;
+    }
+    return { entries, args };
+}
+
+/** Abertura do array em text[pos]: "[", "array(" ou "$variavel" (procura "$variavel = ["). */
+function resolvePhpArray(text, pos) {
+    if (pos === undefined || pos === null) {
+        return null;
+    }
+    const rest = text.slice(pos, pos + 200);
+    if (rest[0] === '[') {
+        return pos;
+    }
+    const keyword = /^array\s*\(/i.exec(rest);
+    if (keyword) {
+        return pos + keyword[0].length - 1;
+    }
+    const variable = /^\$(?:this->)?(\w+)/.exec(rest);
+    if (!variable) {
+        return null;
+    }
+    const re = new RegExp('\\$(?:this->)?' + variable[1] + '\\s*=\\s*(\\[|array\\s*\\()', 'g');
+    let found = null;
+    let match;
+    while ((match = re.exec(text))) {
+        if (found === null || match.index < pos) {
+            found = match.index + match[0].length - 1;
+        }
+    }
+    return found;
+}
+
+/** Variáveis passadas a validate()/passes()/fails()/clientConfig(): { rules: Set, messages: Set, labels: Set }. */
+function phpCallVariables(text) {
+    const out = { rules: new Set(), messages: new Set(), labels: new Set() };
+    const re = /ValidationHelper\s*::\s*(validate|passes|fails|clientConfig)\s*\(/g;
+    let match;
+    while ((match = re.exec(text))) {
+        const args = phpScan(text, match.index + match[0].length - 1).args;
+        const shift = match[1] === 'clientConfig' ? 0 : 1;
+        ['rules', 'messages', 'labels'].forEach((kind, k) => {
+            const variable = /^\$(?:this->)?(\w+)\s*[,)]/.exec(text.slice(args[k + shift] || 0, (args[k + shift] || 0) + 80));
+            if (args[k + shift] !== undefined && variable) {
+                out[kind].add(variable[1]);
+            }
+        });
+    }
+    return out;
+}
+
 /** Expressão chamada antes do "(" em pos: "Vigia.http.post", "vigia.on". */
 function calleeBefore(code, pos) {
     const match = /([A-Za-z_$][\w$]*(?:\s*\([^()]*\))?(?:\s*\.\s*[A-Za-z_$][\w$]*(?:\s*\([^()]*\))?)*)\s*$/.exec(code.slice(Math.max(0, pos - 300), pos));
@@ -1026,4 +1484,4 @@ function keyLiteral(key) {
     return /^[A-Za-z_$][\w$]*$/.test(key) ? key : "'" + key + "'";
 }
 
-module.exports = { createEngine, paramNames };
+module.exports = { createEngine, paramNames, analyzePhp, phpScan };
