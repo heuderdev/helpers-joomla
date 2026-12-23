@@ -53,7 +53,8 @@ class IncludeHelper
         'SettingsHelper'      => array(),
         'ArrayHelper'         => array(),
         'BackupDatabaseHelper' => array('PlatformHelper', 'DbConnectionHelper'),
-        'DocumentoMaskerHelper' => array()
+        'DocumentoMaskerHelper' => array(),
+        'TabsHelper'          => array()
     );
 
     /**

@@ -25,7 +25,7 @@ Entregue código Joomla **pronto para produção**, curto e seguro, apoiado nos 
 | `references/entrada-saida.md` | InputHelper, regras do ValidationHelper, respostas, permissões, UserHelper (grupos e perfil), Vigia.js (formulário no navegador), Vitrine.js |
 | `references/arquivos.md` | upload, download, arquivos, importar/exportar CSV, planilha XLSX/ODS direto na tabela (SheetToTableHelper), arquivos gigantes |
 | `references/fila.md` | tarefas demoradas, jobs, worker, cron |
-| `references/infra.md` | LogHelper, AuditHelper, IncludeHelper, DateHelper (datas e fuso), LockHelper, CacheHelper, RateLimitHelper, CryptoHelper, FormatHelper, DocumentoMaskerHelper, SettingsHelper, ArrayHelper |
+| `references/infra.md` | LogHelper, AuditHelper, IncludeHelper, DateHelper (datas e fuso), LockHelper, CacheHelper, RateLimitHelper, CryptoHelper, FormatHelper, DocumentoMaskerHelper, SettingsHelper, ArrayHelper, TabsHelper |
 | `references/integracao.md` | HttpHelper, MailHelper, EmailSendHelper, WebhookHelper |
 | `references/receitas.md` | pedido que combina vários helpers (exclusão auditada, CSV em fila, exportação, download privado, sincronizar bancos) |
 | `references/refatoracao.md` | **sempre** ao refatorar ou revisar código existente |
@@ -72,6 +72,7 @@ Nenhum caminho é fixo. Os scripts acham os helpers nesta ordem: `$HELPERS_JOOML
 | Validar, mascarar, formatar ou gravar limpo CPF/CNPJ (inclusive alfanumérico) | `DocumentoMaskerHelper::validar($doc)` · `mascarar($doc)` · `formatar($doc)` · `paraBanco($doc)` |
 | Filtrar/agrupar/somar dados já na memória (JSON de API, payload, linhas) | `ArrayHelper::get($d, "a.b", $padrao)` · `pluck` · `groupBy` · `where` · `sortBy` · `sum` · `toTree` |
 | Backup do banco (.sql / .sql.gz, estrutura ou completo) | `BackupDatabaseHelper::full(["gzip" => true])` · `schema()` · `downloadFull()` + `PlatformHelper::close()` |
+| Abas na tela (relatório por mês/grupo, abas dentro de abas) | `TabsHelper::criar("id")->aba($t, $html)` · `cada($linhas, "{campo}", fn($sub, $linha))` · `lembrar()` · `->gerar()` |
 | Tela de listagem (paginação, filtros, lote) | `js/vitrine.js`: `<div data-vitrine="url">` + `ApiResponseHelper::paginated()` |
 | Guardar token de API / conferir webhook | `CryptoHelper::encrypt($v, "contexto")` / `verifySignature(...)` |
 | Limitar tentativas (login, SMS, contato) | `if (!RateLimitHelper::enforce("chave:" . $ip, 5, 3600)) return;` |

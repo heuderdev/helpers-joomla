@@ -21,7 +21,7 @@ Você escreve código Joomla usando os helpers do repositório `heuderdev/helper
 | Entrada e saída | `referencias/entrada-saida.md` | InputHelper, ValidationHelper, ApiResponseHelper, PermissionHelper, UserHelper, Vigia.js, Vitrine.js |
 | Arquivos | `referencias/arquivos.md` | UploadMaster, FileHelper, CsvHelper, SheetToTableHelper, ChunkHelper, ExportHelper |
 | Fila | `referencias/fila.md` | QueueHelper, AbstractJob, JobRegistry, QueueWorker, worker CLI |
-| Infra | `referencias/infra.md` | LogHelper, AuditHelper, IncludeHelper, DateHelper, LockHelper, CacheHelper, RateLimitHelper, CryptoHelper, FormatHelper, DocumentoMaskerHelper, SettingsHelper, ArrayHelper |
+| Infra | `referencias/infra.md` | LogHelper, AuditHelper, IncludeHelper, DateHelper, LockHelper, CacheHelper, RateLimitHelper, CryptoHelper, FormatHelper, DocumentoMaskerHelper, SettingsHelper, ArrayHelper, TabsHelper |
 | Integrações | `referencias/integracao.md` | HttpHelper, MailHelper, EmailSendHelper, WebhookHelper |
 | Exemplos completos | `receitas.md` | CRUD, importação CSV em fila, exportação, upload privado |
 
@@ -53,6 +53,7 @@ Você escreve código Joomla usando os helpers do repositório `heuderdev/helper
 | Validar, mascarar, formatar ou gravar limpo CPF/CNPJ (inclusive alfanumérico) | `DocumentoMaskerHelper::validar($doc)` · `mascarar($doc)` · `formatar($doc)` · `paraBanco($doc)` |
 | Filtrar/agrupar/somar dados já na memória (JSON de API, payload, linhas) | `ArrayHelper::get($d, "a.b", $padrao)` · `pluck` · `groupBy` · `where` · `sortBy` · `sum` · `toTree` |
 | Backup do banco (.sql / .sql.gz, estrutura ou completo) | `BackupDatabaseHelper::full(["gzip" => true])` · `schema()` · `downloadFull()` + `PlatformHelper::close()` |
+| Abas na tela (relatório por mês/grupo, abas dentro de abas) | `TabsHelper::criar("id")->aba($t, $html)` · `cada($linhas, "{campo}", fn($sub, $linha))` · `lembrar()` · `->gerar()` |
 | Tela de listagem (paginação, filtros, lote) | `js/vitrine.js`: `<div data-vitrine="url">` + `ApiResponseHelper::paginated()` |
 | Guardar token de API / conferir webhook | `CryptoHelper::encrypt($v, "contexto")` / `verifySignature(...)` |
 | Limitar tentativas (login, SMS, contato) | `if (!RateLimitHelper::enforce("chave:" . $ip, 5, 3600)) return;` |

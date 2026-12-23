@@ -1,4 +1,4 @@
-# Infra: LogHelper, AuditHelper, IncludeHelper, DateHelper, LockHelper, CacheHelper, RateLimitHelper, CryptoHelper, FormatHelper, DocumentoMaskerHelper, SettingsHelper, ArrayHelper
+# Infra: LogHelper, AuditHelper, IncludeHelper, DateHelper, LockHelper, CacheHelper, RateLimitHelper, CryptoHelper, FormatHelper, DocumentoMaskerHelper, SettingsHelper, ArrayHelper, TabsHelper
 
 ## LogHelper (log técnico em arquivo)
 
@@ -163,3 +163,25 @@ ArrayHelper::dot/undot/flatten/collapse/clean/changeKeyCase/map/mapWithKeys/firs
 ```
 - Sem dependências; roda no Joomla 3–6, Laravel e PHP puro. Para dado no banco, filtre/some no SQL (ORM); ArrayHelper é para o que já está na memória (JSON de API/webhook, linhas de formulário, juntar resultado de duas consultas sem N+1).
 - Lança `InvalidArgumentException` em uso errado (caminho de tipo inválido, operador desconhecido, agrupar por valor array); dado ausente devolve o padrão. `get($d, null)` devolve `$d` inteiro.
+
+## TabsHelper (abas em HTML, com aninhamento)
+
+```php
+echo TabsHelper::criar('ranking')                     // id base do HTML; criar() sem id = 'tabs'
+    ->lembrar()                                       // reabre a aba aberta ao recarregar (sessionStorage)
+    ->estilo('abas', 'botoes')                        // estilo por nível; o último se repete
+    ->vazio('<p>Sem dados.</p>')                      // nível sem abas (cada() com false/null/[])
+    ->aba('Quinzenal', function ($sub) use ($quinzenas, $grupos) {   // imprima/retorne o conteúdo; $sub = sub-abas
+        $sub->cada($quinzenas, '{quinzena}', function ($sub, $q) use ($grupos) {
+            echo '<p>Data base: ' . $q->database . '</p>';             // conteúdo vem antes das sub-abas
+            $sub->cada($grupos, 'GRUPO {grupo_cnv}', function ($sub, $g) use ($q) { echo tabela($q, $g); }, ['chave' => 'g{id}']);
+        }, function ($q, $i) { return ['chave' => 'q{id}', 'ativa' => $i === 0]; });
+    }, ['chave' => 'quinzenal', 'icone' => 'fa fa-trophy'])
+    ->aba('Final', $html, ['chave' => 'final', 'visivel' => $podeVer])   // visivel=false nem executa
+    ->gerar();                                        // devolve string (CSS/JS inline só na 1ª vez)
+TabsHelper::render([['titulo' => 'A', 'conteudo' => '...', 'abas' => [...]]], ['id' => 'x', 'assets' => false]);   // árvore em array
+```
+- Opções da aba: `chave`, `ativa`, `visivel`, `icone`, `estilo`, `vazio`, `linha_unica`; chave errada lança `InvalidArgumentException`. `{campo}` inexistente lança na hora, listando os campos.
+- Título, ícone e classe são escapados; **conteúdo e vazio são HTML cru** (escape dados do banco). Funções de conteúdo rodam no `gerar()`, todas (use `tabs:mostrar` + fetch para aba pesada).
+- Ids: painel `<id>_<chave>`, botão `..._aba`, sub-abas `<painel>_sub_<chave>`. Link `#ranking_final` ou `TabsHelper.abrir('ranking_final')` (JS) abre a aba e as que a contêm.
+- JS: evento `tabs:mostrar` (bubble, `e.target` = painel) para `DataTables.columns.adjust()`/`chart.resize()`; HTML por AJAX é preparado sozinho se a página já tem o JS. `TabsHelper::reiniciar()` em Octane/testes.

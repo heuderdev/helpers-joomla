@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TabsHelper · helpers-joomla</title>
+<meta name="description" content="TabsHelper: abas (tabs) em HTML com qualquer nível de aninhamento, uma aba por registro, estilos, lembrar a aba aberta, link direto e evento para DataTables e gráficos.">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{var t=localStorage.getItem('docs-tema');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}</script>
+<script src="assets/docs.js" defer></script>
+<style>
+/* As demonstrações usam as cores da documentação (e o tema escuro) pelas variáveis --th-* */
+.demo-tabs { margin: 14px 0 22px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); --th-texto: var(--brand); --th-texto-ativo: var(--ink); --th-fundo: var(--paper); --th-borda: var(--line); --th-hover: var(--nav-hover); --th-ativo: var(--brand); --th-foco: var(--brand2); }
+.demo-tabs .th-painel > p:first-child { margin-top: 0; }
+.demo-tabs::before { content: 'Demonstração'; display: block; margin: -4px 0 10px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+</style>
+</head>
+<body>
+<header class="topo">
+<button type="button" class="botao-menu" id="alternar-menu" aria-label="Abrir menu">☰ Menu</button>
+<a class="marca" href="index.html">helpers-joomla <span>· documentação</span></a>
+<span class="trilha"><a href="index.html">Documentação</a> › Referência › TabsHelper</span>
+<span class="acoes"><button type="button" id="alternar-tema" aria-label="Alternar tema claro/escuro">◐ Tema</button></span>
+</header>
+<div class="layout">
+<nav class="nav" aria-label="Páginas da documentação"><input id="filtro-menu" type="search" placeholder="Filtrar páginas…" aria-label="Filtrar páginas"><div class="grupo">Começando</div><a href="index.html" data-busca="visão geral introdução compatibilidade">Início</a><a href="primeiros-passos.html" data-busca="instalação require crud começar">Primeiros passos</a><a href="conceitos.html" data-busca="ciclo filtros retorno segurança erros exceções prefixo">Conceitos</a><div class="grupo">Referência</div><a href="db-connection-helper.html" data-busca="conexão banco register driver pgsql mysql">DbConnectionHelper<span class="arquivo">DbConnectionHelper.php</span></a><a href="db-transaction-helper.html" data-busca="transação commit rollback savepoint deadlock retry run attempt">DbTransactionHelper<span class="arquivo">DbTransactionHelper.php</span></a><a href="orm-tables.html" data-busca="table register get atalho sem model">OrmTables<span class="arquivo">OrmTables.php</span></a><a href="orm-base-configuracao.html" data-busca="opções casts fillable guarded timestamps softdeletes primarykey connection">OrmBase — configuração<span class="arquivo">OrmBase.php</span></a><a href="orm-base-consultas.html" data-busca="where orwhere wherein wherelike wheregroup when join orderby groupby limit lockforupdate select">OrmBase — consultas<span class="arquivo">OrmBase.php</span></a><a href="orm-base-leitura.html" data-busca="get first find findorfail findby value pluck exists count sum avg min max paginate chunk all">OrmBase — leitura<span class="arquivo">OrmBase.php</span></a><a href="orm-base-escrita.html" data-busca="create createmany update updatewhere delete deletewhere restore forcedelete increment decrement touch truncate firstorcreate updateorcreate allowmassoperation">OrmBase — escrita<span class="arquivo">OrmBase.php</span></a><a href="orm-base-models.html" data-busca="model extends herança scope query propriedades service conexão connection outro banco">OrmBase — models<span class="arquivo">OrmBase.php</span></a><a href="orm-base-sql-raw.html" data-busca="raw sql puro query bindings placeholder cte union subquery relatório rawfirst rawvalue rawexecute rawsql">OrmBase — SQL raw<span class="arquivo">OrmBase.php</span></a><a href="input-helper.html" data-busca="entrada requisição input post get json formulário int decimal bool string email cpf arquivo upload paginação ordenação zip rar compactado raw issafefile">InputHelper<span class="arquivo">InputHelper.php</span></a><a href="validation-helper.html" data-busca="validação regras required email cpf cnpj data mensagens rótulos wildcard itens unique exists arquivo">ValidationHelper<span class="arquivo">ValidationHelper.php</span></a><a href="date-helper.html" data-busca="data hora fuso horário timezone utc usuário formatar converter período relatório hoje mês semana vencimento relativo">DateHelper<span class="arquivo">DateHelper.php</span></a><a href="api-response-helper.html" data-busca="resposta json api http status erro sucesso 422 500 redirect mensagem controller fetch">ApiResponseHelper<span class="arquivo">ApiResponseHelper.php</span></a><a href="log-helper.html" data-busca="log logs jlog request_id mascarar senha token categoria nível erro exceção">LogHelper<span class="arquivo">LogHelper.php</span></a><a href="permission-helper.html" data-busca="permissão acl acesso negado 401 403 grupo nível idor dono registro require can">PermissionHelper<span class="arquivo">PermissionHelper.php</span></a><a href="user-helper.html" data-busca="usuário usuario grupo grupos usergroups herança membros apelido perfil nome cpf máscara mascara lgpd e-mail aniversário cooperativa central singular pa uf escopo dados pessoais bloqueado último acesso tipo ccs posto de atendimento">UserHelper<span class="arquivo">UserHelper.php</span></a><a href="csv-helper.html" data-busca="csv delimitar encoding importar preview process processamento rejected rejeitados">CsvHelper<span class="arquivo">CsvHelper.php</span></a><a href="sheet-to-table-helper.html" data-busca="planilha excel xlsx xls ods csv importar importação tabela cabeçalho colunas campos faltando tipo validação linha erro rollback replace upsert insert_new data base lote grande milhão modelo template aba regras rules row_rules exists unique repetido">SheetToTableHelper<span class="arquivo">SheetToTableHelper.php</span></a><a href="export-helper.html" data-busca="exportar csv download excel planilha bom injeção fórmulas generator lotes">ExportHelper<span class="arquivo">ExportHelper.php</span></a><a href="file-helper.html" data-busca="arquivo pasta zip download stream permissões listagem leitura escrita delete copy move">FileHelper<span class="arquivo">FileHelper.php</span></a><a href="audit-helper.html" data-busca="auditar auditoria logs evento categoria level uuid segurança segredos ofuscação">AuditHelper<span class="arquivo">AuditHelper.php</span></a><a href="include-helper.html" data-busca="include incluir carregar carregamento dependências topological dfs post-order">IncludeHelper<span class="arquivo">IncludeHelper.php</span></a><a href="platform-helper.html" data-busca="plataforma laravel php puro joomla 6 compatibilidade jfile jfolder jlog">PlatformHelper<span class="arquivo">PlatformHelper.php</span></a><a href="chunk-upload-helper.html" data-busca="chunk split bytes linhas checkpoint resume reprocessamento grande upload">ChunkHelper<span class="arquivo">ChunkUploadHelper.php</span></a><a href="upload-master.html" data-busca="upload arquivo imagem foto miniatura thumbnail download stream mime extensão pdf docx">UploadMaster<span class="arquivo">UploadMaster.php</span></a><a href="queue-helper.html" data-busca="fila queue job push next complete release fail cancel retry status progress heartbeat purge stats lock">QueueHelper<span class="arquivo">QueueHelper.php</span></a><a href="fila-worker.html" data-busca="abstractjob jobregistry queueworker worker cli handle shouldstop cron supervisor sigterm bootstrap">Jobs e worker<span class="arquivo">fila/</span></a><a href="http-helper.html" data-busca="http api externa curl requisição integração erp pagamento frete whatsapp timeout retry json bearer ssrf download">HttpHelper<span class="arquivo">HttpHelper.php</span></a><a href="lock-helper.html" data-busca="trava lock concorrência cron sobreposto clique duplo get_lock advisory flock mutex simultâneo">LockHelper<span class="arquivo">LockHelper.php</span></a><a href="cache-helper.html" data-busca="cache remember guardar resultado dashboard performance desempenho invalidar prefixo redis memcached">CacheHelper<span class="arquivo">CacheHelper.php</span></a><a href="mail-helper.html" data-busca="email e-mail enviar template smtp anexo fila transacional confirmação senha layout">MailHelper<span class="arquivo">MailHelper.php</span></a><a href="email-send-helper.html" data-busca="email e-mail enviar smtp gmail outlook hotmail office365 yahoo zoho sendgrid brevo mailgun mailtrap mailpit locaweb hostinger elasticemail api anexo imagem embutida cid failover várias contas senha de app eml teste fake">EmailSendHelper<span class="arquivo">EmailSendHelper.php</span></a><a href="rate-limit-helper.html" data-busca="limite tentativas rate limit 429 força bruta login sms senha contato abuso throttle ip">RateLimitHelper<span class="arquivo">RateLimitHelper.php</span></a><a href="crypto-helper.html" data-busca="criptografia cifrar segredo token api hmac assinatura webhook link assinado sodium chave código aleatório">CryptoHelper<span class="arquivo">CryptoHelper.php</span></a><a href="format-helper.html" data-busca="formatar dinheiro reais centavos número cpf cnpj cep telefone whatsapp slug resumo texto plural nome bytes porcentagem">FormatHelper<span class="arquivo">FormatHelper.php</span></a><a href="documento-masker-helper.html" data-busca="documento cpf cnpj alfanumérico máscara mascara mascarar esconder ocultar lgpd validar validarcpf validarcnpj dígito verificador módulo 11 receita formatar completo limpar banco gravar parabanco mensagem erro personalizar setmensagens">DocumentoMaskerHelper<span class="arquivo">DocumentoMaskerHelper.php</span></a><a href="webhook-helper.html" data-busca="webhook receber notificação pagamento gateway assinatura hmac reenvio duplicado idempotente fila asaas stripe">WebhookHelper<span class="arquivo">WebhookHelper.php</span></a><a href="settings-helper.html" data-busca="configuração opções componente params config.xml getparams parâmetro segredo token padrão">SettingsHelper<span class="arquivo">SettingsHelper.php</span></a><a href="array-helper.html" data-busca="array arrays objeto notação de ponto get set pluck groupby keyby where filtrar agrupar ordenar sortby somar sum árvore totree dot merge coleção lista registros">ArrayHelper<span class="arquivo">ArrayHelper.php</span></a><a href="backup-database-helper.html" data-busca="backup cópia de segurança dump exportar banco sql mysqldump pg_dump estrutura schema dados restaurar gzip download tabelas views triggers">BackupDatabaseHelper<span class="arquivo">BackupDatabaseHelper.php</span></a><a href="tabs-helper.html" class="ativo" aria-current="page" data-busca="abas tabs aba sub-abas aninhada aninhamento botões painel relatório ranking cada registro lembrar hash link datatables gráfico tabs:mostrar">TabsHelper<span class="arquivo">TabsHelper.php</span></a><div class="grupo">JavaScript</div><a href="vigia-js.html" data-busca="javascript js vigia validação navegador cliente máscara mascara cpf cnpj telefone cep data dinheiro axios ajax fetch formulário erros alpine checkbox radio select array lista linhas dinâmicas upload arquivo grande partes progresso">Vigia.js<span class="arquivo">js/vigia.js</span></a><a href="vitrine-js.html" data-busca="javascript vitrine lista listagem tabela paginação jpaginate carregar mais rolagem infinita ordenação filtro busca lote exportar cache">Vitrine.js<span class="arquivo">js/vitrine.js</span></a><div class="grupo">Guias</div><a href="guia-multiplos-bancos.html" data-busca="conexão erp outro banco transação dois bancos">Múltiplos bancos</a><a href="guia-mysql-postgresql.html" data-busca="postgres pgsql diferenças ilike returning transação abortada ddl">MySQL e PostgreSQL</a><a href="guia-fila.html" data-busca="fila queue job worker cron supervisor background segundo plano assíncrono importação e-mail fatias">Fila de jobs</a><a href="receitas.html" data-busca="exemplos prontos filtros paginação estoque importação csv fila lixeira dashboard">Receitas</a><div class="grupo">Consulta</div><a href="referencia-rapida.html" data-busca="todos os métodos lista cheat sheet">Referência rápida</a><a href="erros-e-solucoes.html" data-busca="erro exceção mensagem problema limitações faq">Erros e soluções</a><div class="vazio">Nenhuma página encontrada.</div></nav>
+<main class="conteudo">
+<h1>TabsHelper</h1><p class="lead">Abas (tabs) em HTML com qualquer nível de aninhamento: abas dentro de abas, uma aba por registro de uma consulta, estilo de abas ou de botões, aba inicial, abas lembradas ao recarregar, link direto para uma aba e evento para ajustar DataTables e gráficos. Não depende de Bootstrap nem de jQuery: o CSS e o JS saem junto, uma vez por página.</p>
+<h2 id="visao-geral" data-titulo="Visão geral">Visão geral</h2>
+<div class="codigo"><pre><code data-lang="php">require_once JPATH_COMPONENT . &#039;/helpers/TabsHelper.php&#039;;
+
+echo TabsHelper::criar(&#039;relatorio&#039;)
+    -&gt;aba(&#039;Resumo&#039;, &#039;&lt;p&gt;Texto do resumo&lt;/p&gt;&#039;)
+    -&gt;aba(&#039;Detalhes&#039;, $htmlDetalhes)
+    -&gt;aba(&#039;Histórico&#039;, function () use ($historico) {
+        foreach ($historico as $h) {
+            echo &#039;&lt;p&gt;&#039; . htmlspecialchars($h-&gt;descricao, ENT_QUOTES, &#039;UTF-8&#039;) . &#039;&lt;/p&gt;&#039;;
+        }
+    })
+    -&gt;gerar();</code></pre></div>
+<div class="demo-tabs"><style>
+.th-tabs { width: 100%; }
+.th-lista { display: flex; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; margin: 0 0 20px; scrollbar-width: none; }
+.th-lista::-webkit-scrollbar { display: none; }
+.th-aba { flex: 0 1 auto; margin: 0; white-space: nowrap; font: inherit; font-weight: 700; line-height: 1.5; cursor: pointer; color: var(--th-texto, #003640); }
+.th-aba:focus-visible, .th-painel:focus-visible { outline: 2px solid var(--th-foco, #00a091); outline-offset: -3px; }
+.th-painel:focus:not(:focus-visible) { outline: none; }
+.th-painel[hidden] { display: none !important; }
+.th-quebra > .th-lista { flex-wrap: wrap; overflow: visible; }
+.th-abas > .th-lista { box-shadow: inset 0 -1px 0 var(--th-borda, #ddd); }
+.th-abas > .th-lista > .th-aba { margin: 0 2px 0 0; padding: 10px 15px; background: transparent; border: 1px solid transparent; border-radius: 4px 4px 0 0; }
+.th-abas > .th-lista > .th-aba:hover { background: var(--th-hover, #eee); }
+.th-abas > .th-lista > .th-aba[aria-selected="true"] { color: var(--th-texto-ativo, #555); background: var(--th-fundo, #fff); border-color: var(--th-borda, #ddd) var(--th-borda, #ddd) var(--th-fundo, #fff); }
+.th-botoes > .th-lista { gap: 8px; }
+.th-botoes > .th-lista > .th-aba { padding: 8px 16px; background: var(--th-fundo, #fff); border: 1px solid var(--th-borda, #ddd); border-radius: 6px; }
+.th-botoes > .th-lista > .th-aba:hover { border-color: var(--th-ativo, #003640); }
+.th-botoes > .th-lista > .th-aba[aria-selected="true"] { color: var(--th-fundo, #fff); background: var(--th-ativo, #003640); border-color: var(--th-ativo, #003640); }
+.th-tabs > .th-compacta > .th-aba { padding-left: 6px; padding-right: 6px; }
+.th-botoes > .th-menor { gap: 4px; }
+.th-tabs > .th-menor > .th-aba { font-size: .86em; }
+.th-tabs > .th-dobra > .th-aba { white-space: normal; }
+</style>
+<script>
+(function () {
+    if (window.__tabsHelper) { return; }
+    window.__tabsHelper = true;
+
+    function lista(nos) { return Array.prototype.slice.call(nos); }
+
+    // Elementos do seletor dentro de raiz, incluindo a própria raiz
+    function todos(raiz, seletor) {
+        var achados = lista(raiz.querySelectorAll(seletor));
+        if (raiz.matches && raiz.matches(seletor)) { achados.unshift(raiz); }
+        return achados;
+    }
+
+    function abaDe(evento) {
+        var alvo = evento.target;
+        return alvo && alvo.closest ? alvo.closest('.th-aba') : null;
+    }
+
+    // Se a linha não couber, aplica um passo por vez até caber: menos respiro
+    // lateral, letra menor, texto em duas linhas dentro da aba. Se nem assim
+    // couber (celular), a lista desliza, sem barra, até a aba selecionada.
+    var passos = ['th-compacta', 'th-menor', 'th-dobra'];
+
+    function naoCabe(el) { return el.scrollWidth > el.clientWidth; }
+
+    function ajustar(el) {
+        if (!el.clientWidth || getComputedStyle(el).flexWrap !== 'nowrap') { return; }
+
+        var rolagem = el.scrollLeft;
+        passos.forEach(function (passo) { el.classList.remove(passo); });
+        for (var i = 0; i < passos.length && naoCabe(el); i++) { el.classList.add(passos[i]); }
+        if (naoCabe(el)) { el.classList.remove('th-menor', 'th-dobra'); }
+        el.scrollLeft = rolagem;
+
+        var aba = el.querySelector('[aria-selected="true"]');
+        if (!aba) { return; }
+
+        var l = el.getBoundingClientRect();
+        var a = aba.getBoundingClientRect();
+        if (a.left < l.left) { el.scrollLeft -= l.left - a.left; }
+        if (a.right > l.right) { el.scrollLeft += a.right - l.right; }
+    }
+
+    // Também avisa quando uma lista oculta aparece ou a janela muda de tamanho
+    var observador = window.ResizeObserver ? new ResizeObserver(function (itens) {
+        itens.forEach(function (item) { ajustar(item.target); });
+    }) : null;
+
+    // ---- Lembrar a aba aberta (sessionStorage) ----
+
+    function chaveMemoria(raiz) { return 'tabs-helper:' + location.pathname + ':' + raiz.id; }
+
+    function lerMemoria(raiz) {
+        try { return JSON.parse(sessionStorage.getItem(chaveMemoria(raiz))) || {}; } catch (e) { return {}; }
+    }
+
+    function guardar(aba) {
+        var raiz = aba.closest('[data-th-lembrar]');
+        if (!raiz) { return; }
+
+        var memoria = lerMemoria(raiz);
+        memoria[aba.parentNode.parentNode.id] = aba.id;
+        try { sessionStorage.setItem(chaveMemoria(raiz), JSON.stringify(memoria)); } catch (e) {}
+    }
+
+    function restaurar(raiz) {
+        var memoria = lerMemoria(raiz);
+
+        // De fora para dentro, para o painel externo já estar visível
+        todos(raiz, '.th-tabs').forEach(function (grupo) {
+            var aba = memoria[grupo.id] ? document.getElementById(memoria[grupo.id]) : null;
+            if (aba && aba.parentNode.parentNode === grupo) { abrir(aba, false); }
+        });
+    }
+
+    // ---- Abrir ----
+
+    // Mexe só nas abas irmãs: os níveis internos guardam a própria seleção
+    function abrir(aba, lembrarEscolha) {
+        lista(aba.parentNode.children).forEach(function (irma) {
+            var ativa = irma === aba;
+            var painel = document.getElementById(irma.getAttribute('aria-controls'));
+            irma.setAttribute('aria-selected', ativa ? 'true' : 'false');
+            irma.tabIndex = ativa ? 0 : -1;
+            if (painel) { painel.hidden = !ativa; }
+        });
+
+        ajustar(aba.parentNode);
+        if (lembrarEscolha) { guardar(aba); }
+
+        var aberto = document.getElementById(aba.getAttribute('aria-controls'));
+        if (aberto) { aberto.dispatchEvent(new CustomEvent('tabs:mostrar', { bubbles: true })); }
+    }
+
+    // Abre a aba de um painel, botão ou qualquer elemento dentro de um painel,
+    // junto com as abas que o contêm. Devolve false se o id não existir.
+    function abrirPorId(id) {
+        var alvo = id ? document.getElementById(id) : null;
+        if (!alvo) { return false; }
+
+        var painel = alvo.classList.contains('th-aba')
+            ? document.getElementById(alvo.getAttribute('aria-controls'))
+            : alvo.closest('.th-painel');
+        var abas = [];
+
+        while (painel) {
+            var aba = document.getElementById(painel.getAttribute('aria-labelledby'));
+            if (aba) { abas.unshift(aba); }
+            painel = painel.parentNode.closest('.th-painel');
+        }
+
+        abas.forEach(function (aba) { abrir(aba, true); });
+        return abas.length > 0;
+    }
+
+    function abrirPeloEndereco() {
+        if (location.hash.length > 1) {
+            try { abrirPorId(decodeURIComponent(location.hash.slice(1))); } catch (e) {}
+        }
+    }
+
+    // ---- Preparar (também o HTML que chega depois, por AJAX) ----
+
+    function iniciar(raiz) {
+        raiz = raiz || document;
+
+        todos(raiz, '.th-lista').forEach(function (el) {
+            if (el.thPreparada) { return; }
+            el.thPreparada = true;
+            ajustar(el);
+            if (observador) { observador.observe(el); }
+        });
+
+        todos(raiz, '[data-th-lembrar]').forEach(function (el) {
+            if (el.thRestaurada) { return; }
+            el.thRestaurada = true;
+            restaurar(el);
+        });
+    }
+
+    function aoCarregar() {
+        iniciar(document);
+        abrirPeloEndereco();
+
+        if (window.MutationObserver) {
+            new MutationObserver(function (mudancas) {
+                mudancas.forEach(function (mudanca) {
+                    lista(mudanca.addedNodes).forEach(function (no) {
+                        if (no.nodeType === 1 && (no.matches('.th-lista, .th-tabs') || no.querySelector('.th-lista'))) {
+                            iniciar(no);
+                        }
+                    });
+                });
+            }).observe(document.documentElement, { childList: true, subtree: true });
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', aoCarregar);
+    } else {
+        aoCarregar();
+    }
+
+    window.addEventListener('hashchange', abrirPeloEndereco);
+
+    document.addEventListener('click', function (evento) {
+        var aba = abaDe(evento);
+        if (aba) { abrir(aba, true); }
+    });
+
+    document.addEventListener('keydown', function (evento) {
+        var aba = abaDe(evento);
+        if (!aba) { return; }
+
+        var irmas = aba.parentNode.children;
+        var atual = Array.prototype.indexOf.call(irmas, aba);
+        var destino = { ArrowRight: atual + 1, ArrowLeft: atual - 1, Home: 0, End: irmas.length - 1 }[evento.key];
+        if (destino === undefined) { return; }
+
+        evento.preventDefault();
+        var nova = irmas[(destino + irmas.length) % irmas.length];
+        nova.focus();
+        abrir(nova, true);
+    });
+
+    // Não sobrescreve um window.TabsHelper de outro script
+    if (!window.TabsHelper) { window.TabsHelper = { abrir: abrirPorId, iniciar: iniciar }; }
+})();
+</script>
+<div class="th-tabs th-abas" id="demo-simples">
+<div class="th-lista" role="tablist">
+<button type="button" role="tab" class="th-aba" id="demo-simples_1_aba" aria-controls="demo-simples_1" aria-selected="true">Resumo</button>
+<button type="button" role="tab" class="th-aba" id="demo-simples_2_aba" aria-controls="demo-simples_2" aria-selected="false" tabindex="-1">Detalhes</button>
+<button type="button" role="tab" class="th-aba" id="demo-simples_3_aba" aria-controls="demo-simples_3" aria-selected="false" tabindex="-1">Histórico</button>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-simples_1" tabindex="0" aria-labelledby="demo-simples_1_aba">
+<p>Conteúdo da aba <strong>Resumo</strong>. Pode ser qualquer HTML.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-simples_2" tabindex="0" aria-labelledby="demo-simples_2_aba" hidden>
+<p>Conteúdo da aba <strong>Detalhes</strong>.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-simples_3" tabindex="0" aria-labelledby="demo-simples_3_aba" hidden>
+<p>Conteúdo da aba <strong>Histórico</strong>.</p>
+</div>
+</div>
+</div>
+<p>Com <code>IncludeHelper</code>: <code>IncludeHelper::load(array('TabsHelper'))</code>. Pelo Composer (pacote <code>heuderdev/helpers</code>), a classe já está no autoload. O helper não depende de nenhum outro e não acessa banco.</p>
+<div class="tabela"><table><thead><tr><th>O que você quer</th><th>Como</th></tr></thead><tbody><tr><td>Algumas abas fixas</td><td><a href="#abas-simples"><code>aba($titulo, $html)</code></a></td></tr><tr><td>Conteúdo montado com PHP (laço, consulta, include)</td><td><a href="#conteudo-funcao"><code>aba($titulo, function () { echo ...; })</code></a></td></tr><tr><td>Uma aba por linha de uma consulta</td><td><a href="#cada"><code>cada($linhas, '{campo}', function ($sub, $linha) { ... })</code></a></td></tr><tr><td>Abas dentro de abas</td><td><a href="#sub-abas">o primeiro parâmetro da função, <code>$sub</code></a></td></tr><tr><td>Abas parecendo botões</td><td><a href="#estilos"><code>estilo('botoes')</code></a></td></tr><tr><td>Abrir em outra aba que não a primeira</td><td><a href="#aba-inicial">opção <code>'ativa' =&gt; true</code></a></td></tr><tr><td>Esconder uma aba (permissão)</td><td><a href="#esconder">opção <code>'visivel' =&gt; false</code></a></td></tr><tr><td>Reabrir a mesma aba depois de recarregar</td><td><a href="#lembrar"><code>lembrar()</code></a></td></tr><tr><td>Link ou botão que abre uma aba</td><td><a href="#abrir-por-link"><code>#id</code> no link ou <code>TabsHelper.abrir(id)</code></a></td></tr><tr><td>DataTables ou gráfico dentro de aba</td><td><a href="#evento">evento <code>tabs:mostrar</code></a></td></tr></tbody></table></div>
+<h2 id="conceitos" data-titulo="A regra que resolve tudo">A regra que resolve tudo</h2>
+<p>Só há três ideias:</p><ol><li><strong>Aba</strong> é um título com um conteúdo. O conteúdo é HTML pronto (uma string) ou uma <strong>função</strong>.</li><li>Dentro da função, <strong>o que você imprimir</strong> (<code>echo</code>, <code>?&gt;html&lt;?php</code>, <code>include</code>) <strong>ou retornar</strong> vira o conteúdo da aba.</li><li>A função recebe <code>$sub</code>: as <strong>sub-abas daquela aba</strong>. Tudo o que você adicionar em <code>$sub</code> (com <code>aba()</code> ou <code>cada()</code>) aparece <em>dentro</em> da aba, <em>depois</em> do conteúdo impresso.</li></ol><p>Como <code>$sub</code> é do mesmo tipo do objeto de fora, a regra se repete em qualquer nível: a função de uma sub-aba também recebe o <code>$sub</code> dela, e assim por diante.</p>
+<div class="codigo"><pre><code data-lang="php">TabsHelper::criar(&#039;x&#039;)                       // nível 1
+    -&gt;aba(&#039;A&#039;, function ($sub) {             // $sub = sub-abas de &quot;A&quot;
+        echo &#039;&lt;p&gt;Conteúdo de A&lt;/p&gt;&#039;;         // aparece primeiro, dentro de A
+        $sub-&gt;aba(&#039;A1&#039;, function ($sub) {    // nível 2; este $sub = sub-abas de &quot;A1&quot;
+            echo &#039;&lt;p&gt;Conteúdo de A1&lt;/p&gt;&#039;;
+            $sub-&gt;aba(&#039;A1a&#039;, &#039;Texto&#039;);       // nível 3
+        });
+        $sub-&gt;aba(&#039;A2&#039;, &#039;Texto de A2&#039;);      // nível 2
+    })
+    -&gt;aba(&#039;B&#039;, &#039;Texto de B&#039;)                 // nível 1
+    -&gt;gerar();</code></pre></div>
+<div class="nota dica"><p><strong class="rotulo">Não precisa de sub-abas?</strong> Ignore o parâmetro: <code>function () { ... }</code>. O PHP aceita função com menos parâmetros do que os que ela recebe.</p></div>
+<div class="nota aviso"><p><strong class="rotulo">As funções rodam no gerar()</strong> A função de conteúdo não roda quando você chama <code>aba()</code> ou <code>cada()</code>, e sim dentro de <code>gerar()</code>. Por isso, as variáveis de fora entram com <code>use (...)</code>, e o que a função imprime não vaza para a página: é capturado e colocado no lugar certo.</p></div>
+<h2 id="abas-simples" data-titulo="Abas simples">Abas simples</h2>
+<p><code>criar($id)</code> começa um conjunto; cada <code>aba($titulo, $conteudo)</code> acrescenta uma aba; <code>gerar()</code> devolve o HTML (ele não imprime: use <code>echo</code>).</p><div class="codigo"><pre><code data-lang="php">echo TabsHelper::criar(&#039;cadastro&#039;)
+    -&gt;aba(&#039;Dados pessoais&#039;, $this-&gt;loadTemplate(&#039;pessoais&#039;))
+    -&gt;aba(&#039;Endereço&#039;, $this-&gt;loadTemplate(&#039;endereco&#039;))
+    -&gt;aba(&#039;Observações&#039;, &#039;&lt;p&gt;Sem observações.&lt;/p&gt;&#039;)
+    -&gt;gerar();</code></pre></div>
+<p>O <code>$id</code> é a base dos ids no HTML (veja <a href="#ids">Ids e chave</a>). Sem ele, o padrão é <code>tabs</code>. Use um id diferente para cada conjunto da página; se repetir, o helper acrescenta <code>__2</code>, <code>__3</code>... para não colidir.</p>
+<h2 id="conteudo-funcao" data-titulo="Conteúdo com código: função">Conteúdo com código: função</h2>
+<p>Quando o conteúdo depende de laço, consulta ou template, passe uma função. Pode imprimir, retornar, ou os dois (o impresso vem antes do retornado).</p><div class="codigo"><pre><code data-lang="php">echo TabsHelper::criar(&#039;pedido&#039;)
+    -&gt;aba(&#039;Itens&#039;, function () use ($pedido) {
+        ?&gt;
+        &lt;table class=&quot;table&quot;&gt;
+            &lt;?php foreach ($pedido-&gt;itens as $item) : ?&gt;
+                &lt;tr&gt;&lt;td&gt;&lt;?php echo htmlspecialchars($item-&gt;nome, ENT_QUOTES, &#039;UTF-8&#039;); ?&gt;&lt;/td&gt;&lt;/tr&gt;
+            &lt;?php endforeach; ?&gt;
+        &lt;/table&gt;
+        &lt;?php
+    })
+    -&gt;aba(&#039;Totais&#039;, function () use ($pedido) {
+        return &#039;&lt;p&gt;Total: &#039; . FormatHelper::money($pedido-&gt;total) . &#039;&lt;/p&gt;&#039;;   // retornar também vale
+    })
+    -&gt;aba(&#039;Arquivo&#039;, function () use ($pedido) {
+        include __DIR__ . &#039;/tmpl/pedido_arquivo.php&#039;;                       // include também vale
+    })
+    -&gt;gerar();</code></pre></div>
+<div class="tabela"><table><thead><tr><th>A função...</th><th>Resultado</th></tr></thead><tbody><tr><td>imprime</td><td>o impresso vira o conteúdo</td></tr><tr><td>retorna texto, número ou objeto com <code>__toString()</code></td><td>o retornado vira o conteúdo (depois do impresso, se houver)</td></tr><tr><td>retorna <code>null</code> ou nada</td><td>só o impresso</td></tr><tr><td>retorna <code>$sub</code> (por exemplo <code>return $sub-&gt;cada(...)</code>)</td><td>ignorado: <code>$sub</code> não é conteúdo</td></tr><tr><td>retorna array ou outro objeto</td><td><code>InvalidArgumentException</code>: &quot;O conteúdo da aba &quot;X&quot; precisa ser texto (HTML)&quot;</td></tr><tr><td>lança exceção</td><td>a exceção sobe do <code>gerar()</code>, sem deixar buffer de saída aberto</td></tr></tbody></table></div>
+<div class="nota aviso"><p><strong class="rotulo">Só funções anônimas</strong> O conteúdo é tratado como função apenas quando é uma <code>function () {...}</code> (Closure). Uma string como <code>'date'</code> ou um array <code>[$obj, 'metodo'] </code> é texto, nunca é chamado. Para usar um método, embrulhe: <code>function ($sub) use ($obj) { return $obj-&gt;metodo($sub); }</code>.</p></div>
+<h2 id="cada" data-titulo="Uma aba por registro: cada()">Uma aba por registro: cada()</h2>
+<p><code>cada($linhas, $titulo, $funcao, $opcoes)</code> cria uma aba para cada item de <code>$linhas</code>. É o caso típico de relatório: uma aba por mês, por grupo, por filial.</p><div class="codigo"><pre><code data-lang="php">$grupos = OrmTables::table(&#039;#__cnv_grupos&#039;)-&gt;orderBy(&#039;grupo_cnv&#039;)-&gt;get();
+
+echo TabsHelper::criar(&#039;grupos&#039;)
+    -&gt;cada($grupos, &#039;GRUPO {grupo_cnv}&#039;, function ($sub, $grupo, $indice) {
+        echo &#039;&lt;p&gt;Tabela do grupo &#039; . htmlspecialchars($grupo-&gt;grupo_cnv, ENT_QUOTES, &#039;UTF-8&#039;) . &#039;&lt;/p&gt;&#039;;
+    })
+    -&gt;gerar();</code></pre></div>
+<div class="tabela"><table><thead><tr><th>Parâmetro</th><th>Aceita</th></tr></thead><tbody><tr><td><code>$linhas</code></td><td>array, <code>Traversable</code> (gerador, <code>ArrayObject</code>, resultado iterável), <code>false</code>, <code>null</code> ou vazio. <code>false</code>/<code>null</code> (consulta que falhou) não geram abas: aparece o texto de <a href="#vazio"><code>vazio()</code></a>. Outro tipo (string, número) lança <code>InvalidArgumentException</code>.</td></tr><tr><td><code>$titulo</code></td><td>Modelo com <code>{campo}</code>, trocado pelo campo do registro: objeto (propriedades públicas, como os de <code>OrmBase</code>) ou array associativo. Para lista de valores simples (<code>['Jan', 'Fev']</code>), use <code>{valor}</code>. Ou uma função <code>function ($linha, $indice) { return ...; }</code>.</td></tr><tr><td><code>$funcao</code></td><td><code>function ($sub, $linha, $indice)</code>: o conteúdo da aba, com as mesmas regras de <a href="#conteudo-funcao">conteúdo com função</a>. <code>$indice</code> é a chave do item em <code>$linhas</code>.</td></tr><tr><td><code>$opcoes</code></td><td>Array de <a href="#opcoes">opções da aba</a>, igual para todas, ou <code>function ($linha, $indice) { return [...]; }</code> para decidir por registro. A opção <code>chave</code> aceita <code>{campo}</code>.</td></tr></tbody></table></div>
+<div class="codigo"><pre><code data-lang="php">// Título por função: quando o modelo {campo} não basta
+-&gt;cada($meses, function ($mes) {
+    return &#039;Mês &#039; . date(&#039;m/Y&#039;, strtotime($mes-&gt;inicio));
+}, function ($sub, $mes) { ... })
+
+// Lista simples: {valor}
+-&gt;cada([&#039;Norte&#039;, &#039;Sul&#039;, &#039;Leste&#039;], &#039;Região {valor}&#039;, function ($sub, $regiao) { ... })
+
+// Array associativo: $indice é a chave
+-&gt;cada([&#039;2026-11&#039; =&gt; $nov, &#039;2026-12&#039; =&gt; $dez], function ($linhas, $mes) {
+    return &#039;Mês &#039; . $mes;
+}, function ($sub, $linhas, $mes) { ... })
+
+// Opções por registro: abre o período atual e usa o id na chave
+-&gt;cada($periodos, &#039;{nome}&#039;, $funcao, function ($p) {
+    return [&#039;ativa&#039; =&gt; $p-&gt;atual == 1, &#039;chave&#039; =&gt; &#039;periodo-{id}&#039;];
+})</code></pre></div>
+<div class="nota aviso"><p><strong class="rotulo">Erro de digitação no {campo}</strong> Um <code>{campo}</code> que não existe no registro lança <code>InvalidArgumentException</code> já na chamada de <code>cada()</code>, listando os campos disponíveis: &quot;Campo {grupo} não existe no registro. Disponíveis: id, grupo_cnv.&quot;. O nome aceita letras, números e <code>_</code>; campo com espaço só pela função de título. Valor <code>null</code> vira texto vazio; array ou objeto sem <code>__toString()</code> lança exceção.</p></div>
+<h2 id="sub-abas" data-titulo="Sub-abas (aninhamento)">Sub-abas (aninhamento)</h2>
+<p>Juntando <code>cada()</code> e <code>$sub</code>: uma aba por quinzena e, dentro de cada quinzena, uma aba por grupo. Abaixo, o exemplo e o resultado de verdade.</p><div class="codigo"><pre><code data-lang="php">echo TabsHelper::criar(&#039;ranking&#039;)
+    -&gt;estilo(&#039;abas&#039;, &#039;botoes&#039;)                       // nível 1: abas; níveis 2+: botões
+    -&gt;aba(&#039;Ranking Quinzenal&#039;, function ($sub) use ($quinzenas, $grupos) {
+        $sub-&gt;cada($quinzenas, &#039;{quinzena}&#039;, function ($sub, $q) use ($grupos) {
+            echo &#039;&lt;p&gt;Data base: &lt;strong&gt;&#039; . $q-&gt;database . &#039;&lt;/strong&gt;&lt;/p&gt;&#039;;
+
+            $sub-&gt;cada($grupos, &#039;GRUPO {grupo_cnv}&#039;, function ($sub, $g) use ($q) {
+                echo montarTabela($q, $g);
+            }, [&#039;chave&#039; =&gt; &#039;grupo-{id}&#039;]);
+        }, [&#039;chave&#039; =&gt; &#039;q{id}&#039;]);
+    }, [&#039;chave&#039; =&gt; &#039;quinzenal&#039;])
+    -&gt;aba(&#039;Ranking Final&#039;, &#039;&lt;p&gt;Em breve.&lt;/p&gt;&#039;, [&#039;chave&#039; =&gt; &#039;final&#039;])
+    -&gt;gerar();</code></pre></div>
+<div class="demo-tabs"><div class="th-tabs th-abas" id="demo-ranking">
+<div class="th-lista" role="tablist">
+<button type="button" role="tab" class="th-aba" id="demo-ranking_quinzenal_aba" aria-controls="demo-ranking_quinzenal" aria-selected="true">Ranking Quinzenal</button>
+<button type="button" role="tab" class="th-aba" id="demo-ranking_final_aba" aria-controls="demo-ranking_final" aria-selected="false" tabindex="-1">Ranking Final</button>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-ranking_quinzenal" tabindex="0" aria-labelledby="demo-ranking_quinzenal_aba">
+<div class="th-tabs th-botoes" id="demo-ranking_quinzenal_sub">
+<div class="th-lista" role="tablist">
+<button type="button" role="tab" class="th-aba" id="demo-ranking_quinzenal_sub_q1_aba" aria-controls="demo-ranking_quinzenal_sub_q1" aria-selected="true">1ª quinzena de dezembro</button>
+<button type="button" role="tab" class="th-aba" id="demo-ranking_quinzenal_sub_q2_aba" aria-controls="demo-ranking_quinzenal_sub_q2" aria-selected="false" tabindex="-1">2ª quinzena de dezembro</button>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-ranking_quinzenal_sub_q1" tabindex="0" aria-labelledby="demo-ranking_quinzenal_sub_q1_aba">
+<p>Data base: <strong>15/12/2026</strong></p><div class="th-tabs th-botoes" id="demo-ranking_quinzenal_sub_q1_sub">
+<div class="th-lista" role="tablist">
+<button type="button" role="tab" class="th-aba" id="demo-ranking_quinzenal_sub_q1_sub_grupo-10_aba" aria-controls="demo-ranking_quinzenal_sub_q1_sub_grupo-10" aria-selected="true">GRUPO A</button>
+<button type="button" role="tab" class="th-aba" id="demo-ranking_quinzenal_sub_q1_sub_grupo-20_aba" aria-controls="demo-ranking_quinzenal_sub_q1_sub_grupo-20" aria-selected="false" tabindex="-1">GRUPO B</button>
+<button type="button" role="tab" class="th-aba" id="demo-ranking_quinzenal_sub_q1_sub_grupo-30_aba" aria-controls="demo-ranking_quinzenal_sub_q1_sub_grupo-30" aria-selected="false" tabindex="-1">GRUPO C</button>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-ranking_quinzenal_sub_q1_sub_grupo-10" tabindex="0" aria-labelledby="demo-ranking_quinzenal_sub_q1_sub_grupo-10_aba">
+<div class="tabela"><table><thead><tr><th>Posição</th><th>Cooperativa</th><th>Pontos</th></tr></thead><tbody><tr><td>1º</td><td>Exemplo Norte</td><td>98,4</td></tr><tr><td>2º</td><td>Exemplo Sul</td><td>95,1</td></tr></tbody></table></div><p><small>Tabela de 1ª quinzena de dezembro, grupo A</small></p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-ranking_quinzenal_sub_q1_sub_grupo-20" tabindex="0" aria-labelledby="demo-ranking_quinzenal_sub_q1_sub_grupo-20_aba" hidden>
+<div class="tabela"><table><thead><tr><th>Posição</th><th>Cooperativa</th><th>Pontos</th></tr></thead><tbody><tr><td>1º</td><td>Exemplo Norte</td><td>98,4</td></tr><tr><td>2º</td><td>Exemplo Sul</td><td>95,1</td></tr></tbody></table></div><p><small>Tabela de 1ª quinzena de dezembro, grupo B</small></p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-ranking_quinzenal_sub_q1_sub_grupo-30" tabindex="0" aria-labelledby="demo-ranking_quinzenal_sub_q1_sub_grupo-30_aba" hidden>
+<div class="tabela"><table><thead><tr><th>Posição</th><th>Cooperativa</th><th>Pontos</th></tr></thead><tbody><tr><td>1º</td><td>Exemplo Norte</td><td>98,4</td></tr><tr><td>2º</td><td>Exemplo Sul</td><td>95,1</td></tr></tbody></table></div><p><small>Tabela de 1ª quinzena de dezembro, grupo C</small></p>
+</div>
+</div>
+
+</div>
+<div role="tabpanel" class="th-painel" id="demo-ranking_quinzenal_sub_q2" tabindex="0" aria-labelledby="demo-ranking_quinzenal_sub_q2_aba" hidden>
+<p>Data base: <strong>31/12/2026</strong></p><div class="th-tabs th-botoes" id="demo-ranking_quinzenal_sub_q2_sub">
+<div class="th-lista" role="tablist">
+<button type="button" role="tab" class="th-aba" id="demo-ranking_quinzenal_sub_q2_sub_grupo-10_aba" aria-controls="demo-ranking_quinzenal_sub_q2_sub_grupo-10" aria-selected="true">GRUPO A</button>
+<button type="button" role="tab" class="th-aba" id="demo-ranking_quinzenal_sub_q2_sub_grupo-20_aba" aria-controls="demo-ranking_quinzenal_sub_q2_sub_grupo-20" aria-selected="false" tabindex="-1">GRUPO B</button>
+<button type="button" role="tab" class="th-aba" id="demo-ranking_quinzenal_sub_q2_sub_grupo-30_aba" aria-controls="demo-ranking_quinzenal_sub_q2_sub_grupo-30" aria-selected="false" tabindex="-1">GRUPO C</button>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-ranking_quinzenal_sub_q2_sub_grupo-10" tabindex="0" aria-labelledby="demo-ranking_quinzenal_sub_q2_sub_grupo-10_aba">
+<div class="tabela"><table><thead><tr><th>Posição</th><th>Cooperativa</th><th>Pontos</th></tr></thead><tbody><tr><td>1º</td><td>Exemplo Norte</td><td>98,4</td></tr><tr><td>2º</td><td>Exemplo Sul</td><td>95,1</td></tr></tbody></table></div><p><small>Tabela de 2ª quinzena de dezembro, grupo A</small></p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-ranking_quinzenal_sub_q2_sub_grupo-20" tabindex="0" aria-labelledby="demo-ranking_quinzenal_sub_q2_sub_grupo-20_aba" hidden>
+<div class="tabela"><table><thead><tr><th>Posição</th><th>Cooperativa</th><th>Pontos</th></tr></thead><tbody><tr><td>1º</td><td>Exemplo Norte</td><td>98,4</td></tr><tr><td>2º</td><td>Exemplo Sul</td><td>95,1</td></tr></tbody></table></div><p><small>Tabela de 2ª quinzena de dezembro, grupo B</small></p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-ranking_quinzenal_sub_q2_sub_grupo-30" tabindex="0" aria-labelledby="demo-ranking_quinzenal_sub_q2_sub_grupo-30_aba" hidden>
+<div class="tabela"><table><thead><tr><th>Posição</th><th>Cooperativa</th><th>Pontos</th></tr></thead><tbody><tr><td>1º</td><td>Exemplo Norte</td><td>98,4</td></tr><tr><td>2º</td><td>Exemplo Sul</td><td>95,1</td></tr></tbody></table></div><p><small>Tabela de 2ª quinzena de dezembro, grupo C</small></p>
+</div>
+</div>
+
+</div>
+</div>
+
+</div>
+<div role="tabpanel" class="th-painel" id="demo-ranking_final" tabindex="0" aria-labelledby="demo-ranking_final_aba" hidden>
+<p>Em breve.</p>
+</div>
+</div>
+</div>
+<p>Cada nível guarda a própria seleção: trocar de quinzena e voltar mantém o grupo que estava aberto naquela quinzena.</p><div class="nota dica"><p><strong class="rotulo">Variáveis em cada nível</strong> Cada função só enxerga o que recebe por parâmetro e o que vem em <code>use (...)</code>. No exemplo, <code>$grupos</code> entra no primeiro nível com <code>use</code> e é repassado para o segundo; <code>$q</code> é repassado para o terceiro, que precisa dele no título da tabela.</p></div>
+<h2 id="opcoes" data-titulo="Opções de cada aba">Opções de cada aba</h2>
+<p>Terceiro parâmetro de <code>aba()</code> e quarto de <code>cada()</code>. Uma chave com erro de digitação (<code>'ativo'</code> em vez de <code>'ativa'</code>) lança <code>InvalidArgumentException</code> no <code>gerar()</code>, listando as válidas, em vez de ser ignorada.</p><div class="tabela"><table><thead><tr><th>Opção</th><th>Padrão</th><th>O que faz</th></tr></thead><tbody><tr><td><code>chave</code></td><td>posição: <code>1</code>, <code>2</code>...</td><td>Parte do id no HTML (<a href="#ids">Ids e chave</a>). Use para <a href="#abrir-por-link">link direto</a> e para <a href="#lembrar">lembrar</a>. Em <code>cada()</code>, aceita <code>{campo}</code>.</td></tr><tr><td><code>ativa</code></td><td>a primeira</td><td><code>true</code> abre esta aba ao carregar. Se várias tiverem <code>true</code>, vale a primeira.</td></tr><tr><td><code>visivel</code></td><td><code>true</code></td><td><code>false</code> não gera a aba e <strong>não executa</strong> o conteúdo dela.</td></tr><tr><td><code>icone</code></td><td>—</td><td>Classes CSS de um ícone, colocado antes do título: <code>'fa fa-trophy'</code>, <code>'icon-star'</code> (Joomla). Sai como <code>&lt;i class=&quot;...&quot; aria-hidden=&quot;true&quot;&gt;&lt;/i&gt;</code>.</td></tr><tr><td><code>estilo</code></td><td>herdado</td><td>Estilo das <strong>sub-abas</strong> desta aba: <code>'botoes'</code> ou lista por nível, <code>['botoes', 'abas']</code>.</td></tr><tr><td><code>vazio</code></td><td>herdado</td><td>HTML que aparece quando as sub-abas desta aba vierem vazias.</td></tr><tr><td><code>linha_unica</code></td><td>herdado</td><td><code>false</code> deixa as sub-abas desta aba quebrarem de linha.</td></tr></tbody></table></div>
+<p>No modo <a href="#render">árvore em array</a> há também <code>titulo</code>, <code>conteudo</code> e <code>abas</code>.</p><h3 id="aba-inicial">Aba inicial (ativa)</h3>
+<div class="codigo"><pre><code data-lang="php">-&gt;aba(&#039;Hoje&#039;, $hoje)
+-&gt;aba(&#039;Semana&#039;, $semana, [&#039;ativa&#039; =&gt; true])      // abre nesta
+-&gt;aba(&#039;Mês&#039;, $mes)
+
+// Pelo parâmetro da URL (ex.: ?aba=mes depois de salvar um formulário)
+$aba = InputHelper::string(&#039;aba&#039;, &#039;hoje&#039;);
+-&gt;aba(&#039;Hoje&#039;, $hoje, [&#039;chave&#039; =&gt; &#039;hoje&#039;, &#039;ativa&#039; =&gt; $aba === &#039;hoje&#039;])
+-&gt;aba(&#039;Mês&#039;, $mes, [&#039;chave&#039; =&gt; &#039;mes&#039;, &#039;ativa&#039; =&gt; $aba === &#039;mes&#039;])</code></pre></div>
+<p>Uma aba ativa só vale no próprio nível. Para abrir uma sub-aba por padrão, marque <code>ativa</code> na sub-aba (e, se for o caso, na aba que a contém).</p><h3 id="esconder">Esconder abas (permissão)</h3>
+<div class="codigo"><pre><code data-lang="php">$user = JFactory::getUser();
+
+echo TabsHelper::criar(&#039;cliente&#039;)
+    -&gt;aba(&#039;Dados&#039;, $dados)
+    -&gt;aba(&#039;Financeiro&#039;, function () use ($cliente) {
+        echo carregarFinanceiro($cliente-&gt;id);       // nem roda sem permissão
+    }, [&#039;visivel&#039; =&gt; $user-&gt;authorise(&#039;core.admin&#039;, &#039;com_loja&#039;)])
+    -&gt;gerar();</code></pre></div>
+<p>Com <code>visivel =&gt; false</code> a aba some por completo: nem botão, nem painel, nem execução da função. Isso é diferente de esconder com CSS, que entregaria o conteúdo no HTML. A posição usada nos ids conta só as abas visíveis; prefira <code>chave</code> fixa quando houver abas condicionais.</p><h2 id="estilos" data-titulo="Estilos: abas e botões">Estilos: abas e botões</h2>
+<p>Há dois estilos prontos: <code>'abas'</code> (padrão) e <code>'botoes'</code>.</p><div class="codigo"><pre><code data-lang="php">echo TabsHelper::criar(&#039;periodo&#039;)
+    -&gt;estilo(&#039;botoes&#039;)
+    -&gt;aba(&#039;Hoje&#039;, ...)
+    -&gt;aba(&#039;Semana&#039;, ..., [&#039;ativa&#039; =&gt; true])
+    -&gt;aba(&#039;Mês&#039;, ...)
+    -&gt;gerar();</code></pre></div>
+<div class="demo-tabs"><div class="th-tabs th-botoes" id="demo-botoes">
+<div class="th-lista" role="tablist">
+<button type="button" role="tab" class="th-aba" id="demo-botoes_1_aba" aria-controls="demo-botoes_1" aria-selected="false" tabindex="-1">Hoje</button>
+<button type="button" role="tab" class="th-aba" id="demo-botoes_2_aba" aria-controls="demo-botoes_2" aria-selected="true">Semana</button>
+<button type="button" role="tab" class="th-aba" id="demo-botoes_3_aba" aria-controls="demo-botoes_3" aria-selected="false" tabindex="-1">Mês</button>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-botoes_1" tabindex="0" aria-labelledby="demo-botoes_1_aba" hidden>
+<p>Pedidos de hoje.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-botoes_2" tabindex="0" aria-labelledby="demo-botoes_2_aba">
+<p>Pedidos da semana.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-botoes_3" tabindex="0" aria-labelledby="demo-botoes_3_aba" hidden>
+<p>Pedidos do mês.</p>
+</div>
+</div>
+</div>
+<h3 id="estilo-niveis">Um estilo por nível</h3>
+<p><code>estilo()</code> recebe um estilo por nível, de fora para dentro. Os níveis além da lista usam o último:</p><div class="tabela"><table><thead><tr><th>Chamada</th><th>Nível 1</th><th>Nível 2</th><th>Nível 3 em diante</th></tr></thead><tbody><tr><td><em>(nenhuma)</em></td><td>abas</td><td>abas</td><td>abas</td></tr><tr><td><code>estilo('botoes')</code></td><td>botões</td><td>botões</td><td>botões</td></tr><tr><td><code>estilo('abas', 'botoes')</code></td><td>abas</td><td>botões</td><td>botões</td></tr><tr><td><code>estilo('botoes', 'abas', 'botoes')</code></td><td>botões</td><td>abas</td><td>botões</td></tr></tbody></table></div>
+<p>Para mudar só um ramo, use <code>$sub-&gt;estilo(...)</code> dentro da função da aba, ou a opção <code>'estilo'</code> da aba. A ordem de prioridade é: <code>$sub-&gt;estilo()</code>, depois a opção <code>estilo</code> da aba, depois o que veio de cima.</p><div class="codigo"><pre><code data-lang="php">-&gt;aba(&#039;Gráficos&#039;, function ($sub) {
+    $sub-&gt;estilo(&#039;botoes&#039;);                    // só as sub-abas de &quot;Gráficos&quot;
+    $sub-&gt;aba(&#039;Barras&#039;, ...)-&gt;aba(&#039;Linhas&#039;, ...);
+})
+-&gt;aba(&#039;Tabelas&#039;, $fn, [&#039;estilo&#039; =&gt; &#039;abas&#039;])    // o mesmo pela opção</code></pre></div>
+<h3 id="estilo-proprio">Estilo próprio</h3>
+<p>Qualquer outro nome gera a classe <code>th-&lt;nome&gt;</code> no elemento do nível, para você estilizar no seu CSS. Sem nenhuma regra, as abas ficam só com o básico (texto em negrito, sem borda).</p><div class="codigo"><pre><code data-lang="php">echo TabsHelper::criar(&#039;etapas&#039;)-&gt;estilo(&#039;pilulas&#039;)-&gt;aba(...)-&gt;gerar();</code></pre></div>
+<div class="codigo"><pre><code data-lang="css">.th-pilulas &gt; .th-lista { gap: 6px; }
+.th-pilulas &gt; .th-lista &gt; .th-aba { padding: 6px 14px; border: 0; border-radius: 999px; background: #eef2f7; }
+.th-pilulas &gt; .th-lista &gt; .th-aba[aria-selected=&quot;true&quot;] { background: #075985; color: #fff; }</code></pre></div>
+<div class="nota dica"><p><strong class="rotulo">Use sempre o seletor com ></strong> As regras dos estilos usam <code>.th-&lt;estilo&gt; &gt; .th-lista &gt; .th-aba</code>. O <code>&gt;</code> evita que o estilo de um nível vaze para os níveis de dentro, que podem ter outro estilo.</p></div>
+<h3 id="cores">Cores (variáveis CSS)</h3>
+<p>Para mudar as cores sem reescrever os estilos, sobrescreva as variáveis no seu CSS, para a página toda ou só para um conjunto:</p><div class="tabela"><table><thead><tr><th>Variável</th><th>Padrão</th><th>Onde</th></tr></thead><tbody><tr><td><code>--th-texto</code></td><td><code>#003640</code></td><td>texto das abas</td></tr><tr><td><code>--th-texto-ativo</code></td><td><code>#555</code></td><td>texto da aba aberta (estilo abas)</td></tr><tr><td><code>--th-fundo</code></td><td><code>#fff</code></td><td>fundo da aba aberta (abas), dos botões e texto do botão ativo</td></tr><tr><td><code>--th-borda</code></td><td><code>#ddd</code></td><td>bordas e linha embaixo das abas</td></tr><tr><td><code>--th-hover</code></td><td><code>#eee</code></td><td>fundo ao passar o mouse (abas)</td></tr><tr><td><code>--th-ativo</code></td><td><code>#003640</code></td><td>fundo do botão aberto e borda no hover (botões)</td></tr><tr><td><code>--th-foco</code></td><td><code>#00a091</code></td><td>contorno de foco pelo teclado</td></tr></tbody></table></div>
+<div class="codigo"><pre><code data-lang="css">/* Página toda */
+:root { --th-ativo: #7b1fa2; --th-texto: #4a148c; }
+
+/* Só um conjunto: classe() acrescenta classes no elemento externo */
+.relatorio-escuro { --th-fundo: #1e1e1e; --th-texto: #ddd; --th-texto-ativo: #fff; --th-borda: #444; --th-hover: #333; }</code></pre></div>
+<div class="codigo"><pre><code data-lang="php">echo TabsHelper::criar(&#039;ranking&#039;)-&gt;classe(&#039;relatorio-escuro mb-4&#039;)-&gt;aba(...)-&gt;gerar();</code></pre></div>
+<p>As demonstrações desta página usam esse recurso para acompanhar o tema claro/escuro da documentação.</p><h2 id="linha-unica" data-titulo="Muitas abas: linha única e tela pequena">Muitas abas: linha única e tela pequena</h2>
+<p>Por padrão, as abas ficam <strong>sempre em uma linha</strong>. Quando não cabem, o JS aplica um passo por vez até caberem: menos espaço lateral, depois letra menor, depois título em duas linhas dentro da aba. Se nem assim couber (celular), a linha desliza para o lado, sem barra de rolagem, e sempre mostra a aba aberta. O ajuste refaz sozinho quando a janela muda de tamanho ou uma aba oculta aparece.</p><div class="demo-tabs"><div class="th-tabs th-abas" id="demo-muitas">
+<div class="th-lista" role="tablist">
+<button type="button" role="tab" class="th-aba" id="demo-muitas_1_aba" aria-controls="demo-muitas_1" aria-selected="false" tabindex="-1">Janeiro de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-muitas_2_aba" aria-controls="demo-muitas_2" aria-selected="false" tabindex="-1">Fevereiro de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-muitas_3_aba" aria-controls="demo-muitas_3" aria-selected="false" tabindex="-1">Março de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-muitas_4_aba" aria-controls="demo-muitas_4" aria-selected="false" tabindex="-1">Abril de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-muitas_5_aba" aria-controls="demo-muitas_5" aria-selected="false" tabindex="-1">Maio de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-muitas_6_aba" aria-controls="demo-muitas_6" aria-selected="false" tabindex="-1">Junho de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-muitas_7_aba" aria-controls="demo-muitas_7" aria-selected="false" tabindex="-1">Julho de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-muitas_8_aba" aria-controls="demo-muitas_8" aria-selected="false" tabindex="-1">Agosto de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-muitas_9_aba" aria-controls="demo-muitas_9" aria-selected="false" tabindex="-1">Setembro de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-muitas_10_aba" aria-controls="demo-muitas_10" aria-selected="false" tabindex="-1">Outubro de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-muitas_11_aba" aria-controls="demo-muitas_11" aria-selected="false" tabindex="-1">Novembro de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-muitas_12_aba" aria-controls="demo-muitas_12" aria-selected="true">Dezembro de 2026</button>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-muitas_1" tabindex="0" aria-labelledby="demo-muitas_1_aba" hidden>
+<p>Fechamento de Janeiro.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-muitas_2" tabindex="0" aria-labelledby="demo-muitas_2_aba" hidden>
+<p>Fechamento de Fevereiro.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-muitas_3" tabindex="0" aria-labelledby="demo-muitas_3_aba" hidden>
+<p>Fechamento de Março.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-muitas_4" tabindex="0" aria-labelledby="demo-muitas_4_aba" hidden>
+<p>Fechamento de Abril.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-muitas_5" tabindex="0" aria-labelledby="demo-muitas_5_aba" hidden>
+<p>Fechamento de Maio.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-muitas_6" tabindex="0" aria-labelledby="demo-muitas_6_aba" hidden>
+<p>Fechamento de Junho.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-muitas_7" tabindex="0" aria-labelledby="demo-muitas_7_aba" hidden>
+<p>Fechamento de Julho.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-muitas_8" tabindex="0" aria-labelledby="demo-muitas_8_aba" hidden>
+<p>Fechamento de Agosto.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-muitas_9" tabindex="0" aria-labelledby="demo-muitas_9_aba" hidden>
+<p>Fechamento de Setembro.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-muitas_10" tabindex="0" aria-labelledby="demo-muitas_10_aba" hidden>
+<p>Fechamento de Outubro.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-muitas_11" tabindex="0" aria-labelledby="demo-muitas_11_aba" hidden>
+<p>Fechamento de Novembro.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-muitas_12" tabindex="0" aria-labelledby="demo-muitas_12_aba">
+<p>Fechamento de Dezembro.</p>
+</div>
+</div>
+</div>
+<p>Com <code>linhaUnica(false)</code>, as abas quebram para a linha de baixo quando não cabem:</p><div class="codigo"><pre><code data-lang="php">echo TabsHelper::criar(&#039;meses&#039;)-&gt;linhaUnica(false)-&gt;cada($meses, &#039;{nome}&#039;, $fn)-&gt;gerar();
+
+// Só num ramo:
+$sub-&gt;linhaUnica(false);                     // dentro da função
+-&gt;aba(&#039;Meses&#039;, $fn, [&#039;linha_unica&#039; =&gt; false])  // ou pela opção da aba</code></pre></div>
+<div class="demo-tabs"><div class="th-tabs th-abas th-quebra" id="demo-quebra">
+<div class="th-lista" role="tablist">
+<button type="button" role="tab" class="th-aba" id="demo-quebra_1_aba" aria-controls="demo-quebra_1" aria-selected="true">Janeiro de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-quebra_2_aba" aria-controls="demo-quebra_2" aria-selected="false" tabindex="-1">Fevereiro de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-quebra_3_aba" aria-controls="demo-quebra_3" aria-selected="false" tabindex="-1">Março de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-quebra_4_aba" aria-controls="demo-quebra_4" aria-selected="false" tabindex="-1">Abril de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-quebra_5_aba" aria-controls="demo-quebra_5" aria-selected="false" tabindex="-1">Maio de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-quebra_6_aba" aria-controls="demo-quebra_6" aria-selected="false" tabindex="-1">Junho de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-quebra_7_aba" aria-controls="demo-quebra_7" aria-selected="false" tabindex="-1">Julho de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-quebra_8_aba" aria-controls="demo-quebra_8" aria-selected="false" tabindex="-1">Agosto de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-quebra_9_aba" aria-controls="demo-quebra_9" aria-selected="false" tabindex="-1">Setembro de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-quebra_10_aba" aria-controls="demo-quebra_10" aria-selected="false" tabindex="-1">Outubro de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-quebra_11_aba" aria-controls="demo-quebra_11" aria-selected="false" tabindex="-1">Novembro de 2026</button>
+<button type="button" role="tab" class="th-aba" id="demo-quebra_12_aba" aria-controls="demo-quebra_12" aria-selected="false" tabindex="-1">Dezembro de 2026</button>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-quebra_1" tabindex="0" aria-labelledby="demo-quebra_1_aba">
+<p>Fechamento de Janeiro.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-quebra_2" tabindex="0" aria-labelledby="demo-quebra_2_aba" hidden>
+<p>Fechamento de Fevereiro.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-quebra_3" tabindex="0" aria-labelledby="demo-quebra_3_aba" hidden>
+<p>Fechamento de Março.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-quebra_4" tabindex="0" aria-labelledby="demo-quebra_4_aba" hidden>
+<p>Fechamento de Abril.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-quebra_5" tabindex="0" aria-labelledby="demo-quebra_5_aba" hidden>
+<p>Fechamento de Maio.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-quebra_6" tabindex="0" aria-labelledby="demo-quebra_6_aba" hidden>
+<p>Fechamento de Junho.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-quebra_7" tabindex="0" aria-labelledby="demo-quebra_7_aba" hidden>
+<p>Fechamento de Julho.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-quebra_8" tabindex="0" aria-labelledby="demo-quebra_8_aba" hidden>
+<p>Fechamento de Agosto.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-quebra_9" tabindex="0" aria-labelledby="demo-quebra_9_aba" hidden>
+<p>Fechamento de Setembro.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-quebra_10" tabindex="0" aria-labelledby="demo-quebra_10_aba" hidden>
+<p>Fechamento de Outubro.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-quebra_11" tabindex="0" aria-labelledby="demo-quebra_11_aba" hidden>
+<p>Fechamento de Novembro.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-quebra_12" tabindex="0" aria-labelledby="demo-quebra_12_aba" hidden>
+<p>Fechamento de Dezembro.</p>
+</div>
+</div>
+</div>
+<h2 id="vazio" data-titulo="Lista vazia">Lista vazia</h2>
+<p><code>vazio($html)</code> define o que mostrar quando um nível não tem abas: <code>cada()</code> com consulta vazia ou que falhou (<code>false</code>/<code>null</code>), ou todas as abas com <code>visivel =&gt; false</code>. O texto vale para todos os níveis; cada aba pode trocar o das suas sub-abas com a opção <code>vazio</code> ou com <code>$sub-&gt;vazio()</code>. Sem <code>vazio()</code>, um nível vazio não gera nada.</p><div class="codigo"><pre><code data-lang="php">echo TabsHelper::criar(&#039;vendas&#039;)
+    -&gt;vazio(&#039;&lt;p&gt;&lt;em&gt;Nenhum registro encontrado.&lt;/em&gt;&lt;/p&gt;&#039;)
+    -&gt;aba(&#039;Com dados&#039;, function ($sub) use ($vendedores) {
+        $sub-&gt;cada($vendedores, &#039;{nome}&#039;, $fn);
+    })
+    -&gt;aba(&#039;Sem dados&#039;, function ($sub) {
+        $sub-&gt;cada([], &#039;{nome}&#039;, $fn);       // mostra o texto de vazio()
+    })
+    -&gt;gerar();</code></pre></div>
+<div class="demo-tabs"><div class="th-tabs th-abas" id="demo-vazio">
+<div class="th-lista" role="tablist">
+<button type="button" role="tab" class="th-aba" id="demo-vazio_1_aba" aria-controls="demo-vazio_1" aria-selected="true">Com dados</button>
+<button type="button" role="tab" class="th-aba" id="demo-vazio_2_aba" aria-controls="demo-vazio_2" aria-selected="false" tabindex="-1">Sem dados</button>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-vazio_1" tabindex="0" aria-labelledby="demo-vazio_1_aba">
+<div class="th-tabs th-abas" id="demo-vazio_1_sub">
+<div class="th-lista" role="tablist">
+<button type="button" role="tab" class="th-aba" id="demo-vazio_1_sub_1_aba" aria-controls="demo-vazio_1_sub_1" aria-selected="true">Ana</button>
+<button type="button" role="tab" class="th-aba" id="demo-vazio_1_sub_2_aba" aria-controls="demo-vazio_1_sub_2" aria-selected="false" tabindex="-1">Bruno</button>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-vazio_1_sub_1" tabindex="0" aria-labelledby="demo-vazio_1_sub_1_aba">
+<p>Ficha de Ana.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-vazio_1_sub_2" tabindex="0" aria-labelledby="demo-vazio_1_sub_2_aba" hidden>
+<p>Ficha de Bruno.</p>
+</div>
+</div>
+
+</div>
+<div role="tabpanel" class="th-painel" id="demo-vazio_2" tabindex="0" aria-labelledby="demo-vazio_2_aba" hidden>
+<div class="th-vazio"><p><em>Nenhum registro encontrado.</em></p></div>
+</div>
+</div>
+</div>
+<p>O HTML de <code>vazio</code> sai dentro de <code>&lt;div class=&quot;th-vazio&quot;&gt;</code> e <strong>não é escapado</strong>.</p><h2 id="icones" data-titulo="Ícones">Ícones</h2>
+<div class="codigo"><pre><code data-lang="php">-&gt;aba(&#039;Ranking&#039;, $html, [&#039;icone&#039; =&gt; &#039;fa fa-trophy&#039;])          // Font Awesome
+-&gt;aba(&#039;Configurações&#039;, $html, [&#039;icone&#039; =&gt; &#039;icon-cog&#039;])        // ícones do Joomla (admin)
+-&gt;aba(&#039;★ Favoritos&#039;, $html)                                   // sem biblioteca: um caractere</code></pre></div>
+<div class="demo-tabs"><div class="th-tabs th-abas" id="demo-icones">
+<div class="th-lista" role="tablist">
+<button type="button" role="tab" class="th-aba" id="demo-icones_1_aba" aria-controls="demo-icones_1" aria-selected="true">⚙ Configurações</button>
+<button type="button" role="tab" class="th-aba" id="demo-icones_2_aba" aria-controls="demo-icones_2" aria-selected="false" tabindex="-1">★ Favoritos</button>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-icones_1" tabindex="0" aria-labelledby="demo-icones_1_aba">
+<p>Um caractere no título também funciona como ícone, sem biblioteca.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-icones_2" tabindex="0" aria-labelledby="demo-icones_2_aba" hidden>
+<p>Com Font Awesome no site, use a opção <code>icone</code>.</p>
+</div>
+</div>
+</div>
+<p>O helper não carrega nenhuma biblioteca de ícones: a opção <code>icone</code> só gera o <code>&lt;i&gt;</code> com as classes. A biblioteca precisa estar no site.</p><h2 id="ids" data-titulo="Ids e chave">Ids e chave</h2>
+<p>Os ids do HTML são montados assim, com <code>_</code> separando os níveis:</p><div class="tabela"><table><thead><tr><th>Elemento</th><th>Id</th><th>Exemplo com <code>criar('ranking')</code></th></tr></thead><tbody><tr><td>Conjunto (nível 1)</td><td><code>&lt;id&gt;</code></td><td><code>ranking</code></td></tr><tr><td>Painel de uma aba</td><td><code>&lt;id&gt;_&lt;chave&gt;</code></td><td><code>ranking_final</code></td></tr><tr><td>Botão da aba</td><td><code>&lt;id&gt;_&lt;chave&gt;_aba</code></td><td><code>ranking_final_aba</code></td></tr><tr><td>Conjunto de sub-abas</td><td><code>&lt;painel&gt;_sub</code></td><td><code>ranking_quinzenal_sub</code></td></tr><tr><td>Painel de uma sub-aba</td><td><code>&lt;painel&gt;_sub_&lt;chave&gt;</code></td><td><code>ranking_quinzenal_sub_q2</code></td></tr></tbody></table></div>
+<ul><li><strong>Chave</strong>: a opção <code>chave</code>, ou a posição da aba entre as visíveis (<code>1</code>, <code>2</code>...).</li><li>Chave e id passam por limpeza: tudo que não for letra sem acento ou número vira <code>-</code>. <code>'Março 2026'</code> vira <code>Mar-o-2026</code>; prefira chaves simples, como <code>marco-2026</code> ou o id do registro.</li><li>Chaves repetidas no mesmo nível ganham um sufixo (<code>-2</code>, <code>-3</code>...) para não colidir.</li><li>O mesmo <code>criar('ranking')</code> duas vezes na página gera <code>ranking</code> e <code>ranking__2</code>.</li></ul><div class="nota dica"><p><strong class="rotulo">Quando usar chave</strong> Use <code>chave</code> fixa quando for linkar uma aba, lembrar a aba aberta, ou quando a ordem ou a quantidade de abas muda (abas condicionais, consultas). Com a posição, a aba 2 de hoje pode ser outra amanhã. Em <code>cada()</code>, <code>['chave' =&gt; 'grupo-{id}']</code> amarra a chave ao registro.</p></div>
+<h2 id="lembrar" data-titulo="Lembrar a aba aberta">Lembrar a aba aberta</h2>
+<p><code>lembrar()</code> guarda no navegador a aba aberta em cada nível e reabre as mesmas ao recarregar a página. É o que se quer em relatórios com filtro: o usuário está na aba &quot;Grupo C&quot;, filtra, a página recarrega e continua no &quot;Grupo C&quot;.</p><div class="codigo"><pre><code data-lang="php">echo TabsHelper::criar(&#039;ranking&#039;)
+    -&gt;lembrar()
+    -&gt;cada($grupos, &#039;GRUPO {grupo_cnv}&#039;, $fn, [&#039;chave&#039; =&gt; &#039;grupo-{id}&#039;])
+    -&gt;gerar();</code></pre></div>
+<div class="demo-tabs"><div class="th-tabs th-abas" id="demo-lembrar" data-th-lembrar="1">
+<div class="th-lista" role="tablist">
+<button type="button" role="tab" class="th-aba" id="demo-lembrar_primeira_aba" aria-controls="demo-lembrar_primeira" aria-selected="true">Primeira</button>
+<button type="button" role="tab" class="th-aba" id="demo-lembrar_segunda_aba" aria-controls="demo-lembrar_segunda" aria-selected="false" tabindex="-1">Segunda</button>
+<button type="button" role="tab" class="th-aba" id="demo-lembrar_terceira_aba" aria-controls="demo-lembrar_terceira" aria-selected="false" tabindex="-1">Terceira</button>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-lembrar_primeira" tabindex="0" aria-labelledby="demo-lembrar_primeira_aba">
+<p>Abra outra aba e recarregue a página (F5): ela continua aberta.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-lembrar_segunda" tabindex="0" aria-labelledby="demo-lembrar_segunda_aba" hidden>
+<p>Esta aba foi lembrada.</p>
+</div>
+<div role="tabpanel" class="th-painel" id="demo-lembrar_terceira" tabindex="0" aria-labelledby="demo-lembrar_terceira_aba" hidden>
+<p>Esta também.</p>
+</div>
+</div>
+</div>
+<div class="tabela"><table><thead><tr><th>Detalhe</th><th>Como funciona</th></tr></thead><tbody><tr><td>Onde fica guardado</td><td><code>sessionStorage</code>: vale para aquela aba do navegador até ela ser fechada. Outra aba do navegador começa do padrão.</td></tr><tr><td>Chave da memória</td><td>caminho da página (sem a query string) + id do conjunto. Páginas com o mesmo caminho e parâmetros diferentes (<code>?id=1</code>, <code>?id=2</code>) compartilham a memória; use ids diferentes no <code>criar()</code> se não quiser isso.</td></tr><tr><td>Abas que sumiram</td><td>Uma aba lembrada que não existe mais é ignorada; vale a <code>ativa</code> do servidor.</td></tr><tr><td>Prioridade</td><td>O <a href="#abrir-por-link">link com #id</a> vence a memória, que vence <code>ativa</code>.</td></tr><tr><td>Onde chamar</td><td>Só no conjunto externo (<code>criar()</code> ou <code>render(['lembrar' =&gt; true])</code>); vale para todos os níveis dele.</td></tr></tbody></table></div>
+<h2 id="abrir-por-link" data-titulo="Abrir uma aba por link ou por JS">Abrir uma aba por link ou por JS</h2>
+<p>Um link para o id de um painel abre aquela aba <strong>e todas as que a contêm</strong>. Também vale o id do botão (<code>..._aba</code>) ou o id de <strong>qualquer elemento dentro de um painel</strong>, como uma tabela.</p><div class="codigo"><pre><code data-lang="html">&lt;a href=&quot;#ranking_final&quot;&gt;Ver o ranking final&lt;/a&gt;
+&lt;a href=&quot;#ranking_quinzenal_sub_q2_sub_grupo-30&quot;&gt;2ª quinzena, grupo C&lt;/a&gt;
+&lt;a href=&quot;relatorio.php#tabela-vendas&quot;&gt;Abre a página já na aba que tem a #tabela-vendas&lt;/a&gt;</code></pre></div>
+<p>Pelo JavaScript, <code>TabsHelper.abrir(id)</code> faz o mesmo e devolve <code>true</code> se achou o id:</p><div class="codigo"><pre><code data-lang="js">document.getElementById(&#039;ir-final&#039;).addEventListener(&#039;click&#039;, function () {
+    TabsHelper.abrir(&#039;ranking_final&#039;);
+});
+
+// Abre e rola até o elemento
+if (TabsHelper.abrir(&#039;tabela-vendas&#039;)) {
+    document.getElementById(&#039;tabela-vendas&#039;).scrollIntoView({ behavior: &#039;smooth&#039; });
+}</code></pre></div>
+<p>Experimente nesta página: <a href="#demo-ranking_final">abrir &quot;Ranking Final&quot;</a> · <a href="#demo-ranking_quinzenal_sub_q2_sub_grupo-30">abrir 2ª quinzena, grupo C</a>.</p><div class="nota aviso"><p><strong class="rotulo">Mesmo link duas vezes</strong> O navegador só avisa quando o <code>#</code> do endereço <em>muda</em>. Clicar de novo no mesmo link, depois de trocar de aba à mão, não reabre. Para botões de navegação, use <code>TabsHelper.abrir()</code> no clique.</p></div>
+<h2 id="evento" data-titulo="Evento tabs:mostrar (DataTables, gráficos, mapas)">Evento tabs:mostrar (DataTables, gráficos, mapas)</h2>
+<p>Bibliotecas que medem o tamanho do elemento (DataTables, Chart.js, Highcharts, Leaflet) erram as medidas quando são montadas numa aba oculta: colunas desalinhadas, gráfico com largura zero, mapa cinza. Toda vez que uma aba abre, o painel dispara o evento <code>tabs:mostrar</code>, que sobe pela página (bubble). <code>e.target</code> é o painel que abriu.</p><div class="codigo"><pre><code data-lang="js">// DataTables: reajusta as tabelas visíveis
+document.addEventListener(&#039;tabs:mostrar&#039;, function () {
+    $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
+});
+
+// Chart.js: redimensiona os gráficos do painel que abriu
+document.addEventListener(&#039;tabs:mostrar&#039;, function (e) {
+    e.target.querySelectorAll(&#039;canvas&#039;).forEach(function (canvas) {
+        var grafico = Chart.getChart(canvas);
+        if (grafico) { grafico.resize(); }
+    });
+});
+
+// Leaflet
+document.getElementById(&#039;ranking_mapa&#039;).addEventListener(&#039;tabs:mostrar&#039;, function () {
+    mapa.invalidateSize();
+});</code></pre></div>
+<p>O evento dispara quando a aba abre por clique, teclado, link, <code>TabsHelper.abrir()</code> ou pela memória do <code>lembrar()</code>. <strong>Não</strong> dispara para a aba que já vem aberta do servidor, que está visível desde o início e não precisa de ajuste.</p><h3 id="carregar-sob-demanda">Carregar o conteúdo só quando abrir</h3>
+<p>O PHP executa o conteúdo de <strong>todas</strong> as abas no <code>gerar()</code>, inclusive das que o usuário nunca vai abrir. Se uma aba tem consulta pesada, deixe nela só um marcador e busque o HTML quando ela abrir:</p><div class="codigo"><pre><code data-lang="php">-&gt;aba(&#039;Histórico completo&#039;, &#039;&lt;div data-carregar=&quot;index.php?option=com_loja&amp;task=cliente.historico&amp;format=raw&amp;id=&#039; . (int) $id . &#039;&quot;&gt;Carregando…&lt;/div&gt;&#039;)</code></pre></div>
+<div class="codigo"><pre><code data-lang="js">document.addEventListener(&#039;tabs:mostrar&#039;, function (e) {
+    var alvo = e.target.querySelector(&#039;:scope &gt; [data-carregar]:not([data-carregado])&#039;);
+    if (!alvo) { return; }
+
+    alvo.setAttribute(&#039;data-carregado&#039;, &#039;1&#039;);
+    fetch(alvo.getAttribute(&#039;data-carregar&#039;), { credentials: &#039;same-origin&#039; })
+        .then(function (r) { return r.text(); })
+        .then(function (html) { alvo.innerHTML = html; });
+});</code></pre></div>
+<p>Como o evento não dispara para a aba aberta ao carregar, não use o marcador na primeira aba (ou marque outra como <code>ativa</code>). Se o HTML que chega tiver abas, elas já funcionam: veja <a href="#ajax">HTML por AJAX</a>.</p><h2 id="render" data-titulo="Árvore em array: render()">Árvore em array: render()</h2>
+<p>Em vez de encadear métodos, dá para passar a árvore pronta. Útil quando as abas vêm de configuração ou de um array montado em outro lugar.</p><div class="codigo"><pre><code data-lang="php">echo TabsHelper::render([
+    [&#039;titulo&#039; =&gt; &#039;Resumo&#039;, &#039;conteudo&#039; =&gt; &#039;&lt;p&gt;Texto&lt;/p&gt;&#039;, &#039;chave&#039; =&gt; &#039;resumo&#039;],
+    [&#039;titulo&#039; =&gt; &#039;Detalhes&#039;, &#039;icone&#039; =&gt; &#039;fa fa-list&#039;, &#039;abas&#039; =&gt; [
+        [&#039;titulo&#039; =&gt; &#039;Itens&#039;, &#039;conteudo&#039; =&gt; $htmlItens],
+        [&#039;titulo&#039; =&gt; &#039;Pagamentos&#039;, &#039;conteudo&#039; =&gt; function () use ($pedido) {
+            echo listarPagamentos($pedido);
+        }],
+    ]],
+    [&#039;titulo&#039; =&gt; &#039;Admin&#039;, &#039;conteudo&#039; =&gt; $html, &#039;visivel&#039; =&gt; $ehAdmin],
+], [
+    &#039;id&#039;          =&gt; &#039;pedido&#039;,
+    &#039;estilo&#039;      =&gt; [&#039;abas&#039;, &#039;botoes&#039;],
+    &#039;vazio&#039;       =&gt; &#039;&lt;p&gt;Nada aqui.&lt;/p&gt;&#039;,
+    &#039;classe&#039;      =&gt; &#039;mb-4&#039;,
+    &#039;linha_unica&#039; =&gt; true,
+    &#039;lembrar&#039;     =&gt; false,
+    &#039;assets&#039;      =&gt; true,
+]);</code></pre></div>
+<div class="tabela"><table><thead><tr><th>Opção de <code>render()</code></th><th>Padrão</th><th>Equivale a</th></tr></thead><tbody><tr><td><code>id</code></td><td><code>'tabs'</code></td><td><code>criar($id)</code></td></tr><tr><td><code>estilo</code></td><td><code>'abas'</code></td><td><code>estilo(...)</code>; string ou array por nível</td></tr><tr><td><code>vazio</code></td><td><code>''</code></td><td><code>vazio($html)</code></td></tr><tr><td><code>classe</code></td><td><code>''</code></td><td><code>classe($css)</code></td></tr><tr><td><code>linha_unica</code></td><td><code>true</code></td><td><code>linhaUnica($ativar)</code></td></tr><tr><td><code>lembrar</code></td><td><code>false</code></td><td><code>lembrar($ativar)</code></td></tr><tr><td><code>assets</code></td><td><code>true</code></td><td><code>false</code> não inclui o CSS/JS (veja <a href="#assets">CSS e JS</a>)</td></tr></tbody></table></div>
+<ul><li>Cada aba é um array com <code>titulo</code> (obrigatório, texto) e as <a href="#opcoes">opções da aba</a>, mais <code>conteudo</code> (HTML ou função) e <code>abas</code> (sub-abas).</li><li><code>abas</code> pode ser uma função que devolve o array: ela só roda se a aba for visível.</li><li>Os dois jeitos se misturam: a função de <code>conteudo</code> recebe <code>$sub</code>, e as sub-abas adicionadas nele vêm depois das de <code>abas</code>.</li><li>O jeito encadeado é só uma forma de montar essa árvore: <code>gerar()</code> chama <code>render()</code>.</li></ul><h2 id="assets" data-titulo="CSS e JS">CSS e JS</h2>
+<p>O primeiro <code>gerar()</code> (ou <code>render()</code>) da requisição coloca antes do HTML um <code>&lt;style&gt;</code> e um <code>&lt;script&gt;</code> com tudo o que as abas precisam (cerca de 9 KB, sem dependências). Os seguintes não repetem. Se o mesmo JS chegar duas vezes (dois fragmentos), a segunda cópia não faz nada.</p><div class="tabela"><table><thead><tr><th>Situação</th><th>O que fazer</th></tr></thead><tbody><tr><td>Página comum</td><td>Nada: o CSS/JS sai junto com as primeiras abas.</td></tr><tr><td>Quer o CSS/JS num lugar fixo (início do template)</td><td><code>echo TabsHelper::assets();</code> antes de tudo. Os <code>gerar()</code> seguintes não o repetem.</td></tr><tr><td>Fragmento por AJAX numa página que já tem abas</td><td><code>render($abas, ['assets' =&gt; false])</code>; no encadeado, chame <code>TabsHelper::assets();</code> sem <code>echo</code> antes do <code>gerar()</code> para marcar como já impresso.</td></tr><tr><td>Laravel Octane, worker de fila, testes</td><td><code>TabsHelper::reiniciar()</code> no começo de cada requisição: o estado (assets já impressos, ids usados) é estático e duraria entre requisições.</td></tr><tr><td>Cache de módulo ou de página do Joomla</td><td>O HTML em cache contém o CSS/JS apenas se ele saiu naquele trecho. Com vários módulos de abas, imprima <code>TabsHelper::assets()</code> no template para não depender de qual módulo gerou primeiro.</td></tr></tbody></table></div>
+<div class="nota aviso"><p><strong class="rotulo">Content-Security-Policy</strong> O CSS e o JS são inline. Um CSP rígido sem <code>'unsafe-inline'</code> (ou sem nonce) bloqueia os dois: as abas aparecem todas sem estilo e não trocam. Nesse caso, libere inline no CSP do site.</p></div>
+<h3 id="ajax">HTML por AJAX</h3>
+<p>Abas que chegam depois (AJAX, <code>innerHTML</code>, componente carregado em modal) são preparadas sozinhas, desde que a página já tenha o JS. Atenção: <code>innerHTML</code> não executa <code>&lt;script&gt;</code>, então o JS precisa ter vindo na página (abas geradas nela ou <code>TabsHelper::assets()</code> no template). <code>jQuery.html()</code> executa scripts, então funciona nos dois casos.</p><div class="codigo"><pre><code data-lang="js">fetch(url).then(function (r) { return r.text(); }).then(function (html) {
+    document.getElementById(&#039;area&#039;).innerHTML = html;   // abas novas já funcionam
+});
+
+// Em casos raros (por exemplo, shadow DOM), prepare à mão:
+TabsHelper.iniciar(elementoRaiz);</code></pre></div>
+<h2 id="formularios" data-titulo="Abas dentro de formulário">Abas dentro de formulário</h2>
+<p>Os botões das abas são <code>&lt;button type=&quot;button&quot;&gt;</code>: clicar neles não envia o formulário. Os campos de abas ocultas são enviados normalmente.</p><p>Um campo <code>required</code> (ou com outra validação HTML) numa aba oculta faz o navegador recusar o envio sem mostrar nada, porque não consegue focar o campo. Este trecho abre a aba do primeiro campo inválido:</p><div class="codigo"><pre><code data-lang="js">document.addEventListener(&#039;invalid&#039;, function (e) {
+    if (e.target.id) { TabsHelper.abrir(e.target.id); }
+}, true);</code></pre></div>
+<p>Com <a href="vigia-js.html">Vigia.js</a> ou validação no servidor, faça o mesmo com o id do primeiro campo com erro.</p><h2 id="acessibilidade" data-titulo="Teclado e acessibilidade">Teclado e acessibilidade</h2>
+<div class="tabela"><table><thead><tr><th>Tecla (com foco numa aba)</th><th>Ação</th></tr></thead><tbody><tr><td><kbd>→</kbd> / <kbd>←</kbd></td><td>abre a próxima / anterior, dando a volta no fim</td></tr><tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>abre a primeira / a última</td></tr><tr><td><kbd>Tab</kbd></td><td>sai das abas para o painel aberto</td></tr></tbody></table></div>
+<p>O HTML segue o padrão WAI-ARIA de abas: <code>role=&quot;tablist&quot;</code>, <code>role=&quot;tab&quot;</code> com <code>aria-selected</code> e <code>aria-controls</code>, <code>role=&quot;tabpanel&quot;</code> com <code>aria-labelledby</code>, só a aba aberta no percurso do <kbd>Tab</kbd> e painéis ocultos com <code>hidden</code>, ignorados por leitores de tela.</p><h2 id="seguranca" data-titulo="O que é escapado">O que é escapado</h2>
+<div class="tabela"><table><thead><tr><th>Dado</th><th>Escapado?</th><th>Cuidado</th></tr></thead><tbody><tr><td><code>titulo</code> (e o título vindo de <code>{campo}</code>)</td><td>sim</td><td>Pode vir direto do banco. <code>&lt;b&gt;</code> aparece como texto.</td></tr><tr><td><code>icone</code>, <code>classe</code></td><td>sim</td><td>—</td></tr><tr><td><code>chave</code>, <code>id</code></td><td>limpos (só letras, números e <code>-</code>)</td><td>—</td></tr><tr><td><code>conteudo</code> e o que a função imprime</td><td><strong>não</strong></td><td>É HTML. Escape o que vier do usuário ou do banco com <code>htmlspecialchars()</code>.</td></tr><tr><td><code>vazio</code></td><td><strong>não</strong></td><td>É HTML.</td></tr></tbody></table></div>
+<h2 id="html-gerado" data-titulo="HTML gerado">HTML gerado</h2>
+<p>Para estilizar ou testar, esta é a estrutura (de <code>criar('pedidos')</code> com uma aba de chave <code>abertos</code> e outra com duas sub-abas), sem o CSS/JS:</p><div class="codigo"><pre><code data-lang="html">&lt;div class=&quot;th-tabs th-abas&quot; id=&quot;pedidos&quot;&gt;
+&lt;div class=&quot;th-lista&quot; role=&quot;tablist&quot;&gt;
+&lt;button type=&quot;button&quot; role=&quot;tab&quot; class=&quot;th-aba&quot; id=&quot;pedidos_abertos_aba&quot; aria-controls=&quot;pedidos_abertos&quot; aria-selected=&quot;true&quot;&gt;Abertos&lt;/button&gt;
+&lt;button type=&quot;button&quot; role=&quot;tab&quot; class=&quot;th-aba&quot; id=&quot;pedidos_2_aba&quot; aria-controls=&quot;pedidos_2&quot; aria-selected=&quot;false&quot; tabindex=&quot;-1&quot;&gt;Fechados&lt;/button&gt;
+&lt;/div&gt;
+&lt;div role=&quot;tabpanel&quot; class=&quot;th-painel&quot; id=&quot;pedidos_abertos&quot; tabindex=&quot;0&quot; aria-labelledby=&quot;pedidos_abertos_aba&quot;&gt;
+&lt;p&gt;...&lt;/p&gt;
+&lt;/div&gt;
+&lt;div role=&quot;tabpanel&quot; class=&quot;th-painel&quot; id=&quot;pedidos_2&quot; tabindex=&quot;0&quot; aria-labelledby=&quot;pedidos_2_aba&quot; hidden&gt;
+&lt;div class=&quot;th-tabs th-abas&quot; id=&quot;pedidos_2_sub&quot;&gt;
+&lt;div class=&quot;th-lista&quot; role=&quot;tablist&quot;&gt;
+&lt;button type=&quot;button&quot; role=&quot;tab&quot; class=&quot;th-aba&quot; id=&quot;pedidos_2_sub_1_aba&quot; aria-controls=&quot;pedidos_2_sub_1&quot; aria-selected=&quot;true&quot;&gt;Pagos&lt;/button&gt;
+&lt;button type=&quot;button&quot; role=&quot;tab&quot; class=&quot;th-aba&quot; id=&quot;pedidos_2_sub_2_aba&quot; aria-controls=&quot;pedidos_2_sub_2&quot; aria-selected=&quot;false&quot; tabindex=&quot;-1&quot;&gt;Cancelados&lt;/button&gt;
+&lt;/div&gt;
+&lt;div role=&quot;tabpanel&quot; class=&quot;th-painel&quot; id=&quot;pedidos_2_sub_1&quot; tabindex=&quot;0&quot; aria-labelledby=&quot;pedidos_2_sub_1_aba&quot;&gt;
+&lt;p&gt;...&lt;/p&gt;
+&lt;/div&gt;
+&lt;div role=&quot;tabpanel&quot; class=&quot;th-painel&quot; id=&quot;pedidos_2_sub_2&quot; tabindex=&quot;0&quot; aria-labelledby=&quot;pedidos_2_sub_2_aba&quot; hidden&gt;
+&lt;p&gt;...&lt;/p&gt;
+&lt;/div&gt;
+&lt;/div&gt;
+
+&lt;/div&gt;
+&lt;/div&gt;</code></pre></div>
+<div class="tabela"><table><thead><tr><th>Classe</th><th>Elemento</th></tr></thead><tbody><tr><td><code>th-tabs</code></td><td>conjunto de um nível, com <code>th-&lt;estilo&gt;</code>, <code>th-quebra</code> (com <code>linhaUnica(false)</code>) e as classes de <code>classe()</code></td></tr><tr><td><code>th-lista</code></td><td>linha dos botões; recebe <code>th-compacta</code>, <code>th-menor</code> e <code>th-dobra</code> quando não cabe</td></tr><tr><td><code>th-aba</code></td><td>botão de uma aba</td></tr><tr><td><code>th-painel</code></td><td>painel de uma aba: o conteúdo seguido do conjunto de sub-abas</td></tr><tr><td><code>th-vazio</code></td><td>o HTML de <code>vazio()</code></td></tr></tbody></table></div>
+<h2 id="metodos" data-titulo="Referência dos métodos">Referência dos métodos</h2>
+<p>Os métodos de montagem devolvem o próprio objeto (encadeáveis), menos <code>gerar()</code>. Dentro das funções de conteúdo, <code>$sub</code> tem os mesmos métodos, exceto <code>criar()</code>, <code>gerar()</code> e <code>lembrar()</code>, que não têm efeito lá.</p><div class="metodo"><h3 id="criar"><code>criar()</code><span class="tag estatico">estático</span></h3><div class="assinatura">TabsHelper::criar(string $id = &#039;tabs&#039;): TabsHelper</div><p>Começa um conjunto de abas. <code>$id</code> é a base dos ids do HTML (<a href="#ids">Ids e chave</a>).</p></div>
+<div class="metodo"><h3 id="aba"><code>aba()</code><span class="tag">encadeável</span></h3><div class="assinatura">$tabs-&gt;aba(string $titulo, string|Closure $conteudo = &#039;&#039;, array $opcoes = []): TabsHelper</div><p>Acrescenta uma aba. <code>$conteudo</code> é HTML ou <code>function ($sub) { ... }</code>. <code>$opcoes</code>: <a href="#opcoes">opções da aba</a>.</p></div>
+<div class="metodo"><h3 id="cada-metodo"><code>cada()</code><span class="tag">encadeável</span></h3><div class="assinatura">$tabs-&gt;cada(array|Traversable|false|null $linhas, string|Closure $titulo, Closure $conteudo, array|Closure $opcoes = []): TabsHelper</div><p>Uma aba por item de <code>$linhas</code>. <code>$titulo</code>: modelo com <code>{campo}</code> / <code>{valor}</code> ou <code>function ($linha, $indice)</code>. <code>$conteudo</code>: <code>function ($sub, $linha, $indice)</code>. <code>$opcoes</code>: array ou <code>function ($linha, $indice)</code> que devolve array; <code>chave</code> aceita <code>{campo}</code>. Detalhes em <a href="#cada">cada()</a>.</p></div>
+<div class="metodo"><h3 id="estilo"><code>estilo()</code><span class="tag">encadeável</span></h3><div class="assinatura">$tabs-&gt;estilo(string ...$estilos): TabsHelper</div><p>Estilo de cada nível, de fora para dentro; os níveis além da lista usam o último. <code>'abas'</code> (padrão), <code>'botoes'</code> ou um nome seu. <a href="#estilos">Estilos</a>.</p></div>
+<div class="metodo"><h3 id="vazio-metodo"><code>vazio()</code><span class="tag">encadeável</span></h3><div class="assinatura">$tabs-&gt;vazio(string $html): TabsHelper</div><p>HTML mostrado quando um nível não tem abas. Herdado pelos níveis de dentro. <a href="#vazio">Lista vazia</a>.</p></div>
+<div class="metodo"><h3 id="classe"><code>classe()</code><span class="tag">encadeável</span></h3><div class="assinatura">$tabs-&gt;classe(string $classes): TabsHelper</div><p>Classes extras no elemento <code>th-tabs</code> deste nível (não é herdado). Útil para <a href="#cores">cores por conjunto</a> e classes do seu framework de CSS.</p></div>
+<div class="metodo"><h3 id="linhaUnica"><code>linhaUnica()</code><span class="tag">encadeável</span></h3><div class="assinatura">$tabs-&gt;linhaUnica(bool $ativar = true): TabsHelper</div><p><code>true</code> (padrão): as abas ficam em uma linha e encolhem para caber. <code>false</code>: quebram de linha. Herdado pelos níveis de dentro. <a href="#linha-unica">Linha única</a>.</p></div>
+<div class="metodo"><h3 id="lembrar-metodo"><code>lembrar()</code><span class="tag">encadeável</span></h3><div class="assinatura">$tabs-&gt;lembrar(bool $ativar = true): TabsHelper</div><p>Reabre as abas abertas ao recarregar a página. Só no conjunto externo. <a href="#lembrar">Lembrar a aba aberta</a>.</p></div>
+<div class="metodo"><h3 id="gerar"><code>gerar()</code><span class="tag">retorna HTML</span></h3><div class="assinatura">$tabs-&gt;gerar(): string</div><p>Executa as funções de conteúdo e devolve o HTML (com o CSS/JS na primeira vez). Não imprime: use <code>echo</code>. Lança <code>InvalidArgumentException</code> em opção inválida (veja <a href="#erros">Erros</a>) e repassa exceções das suas funções.</p></div>
+<div class="metodo"><h3 id="render-metodo"><code>render()</code><span class="tag estatico">estático</span></h3><div class="assinatura">TabsHelper::render(array $abas, array $opcoes = []): string</div><p>Gera a partir da árvore em array. <a href="#render">Árvore em array</a>.</p></div>
+<div class="metodo"><h3 id="assets-metodo"><code>assets()</code><span class="tag estatico">estático</span></h3><div class="assinatura">TabsHelper::assets(): string</div><p>O <code>&lt;style&gt;</code> e o <code>&lt;script&gt;</code> das abas. Devolve texto vazio a partir da segunda chamada na requisição (inclusive depois de um <code>gerar()</code>).</p></div>
+<div class="metodo"><h3 id="reiniciar"><code>reiniciar()</code><span class="tag estatico">estático</span></h3><div class="assinatura">TabsHelper::reiniciar(): void</div><p>Esquece os ids usados e volta a imprimir o CSS/JS. Para processos que atendem várias requisições (Octane, filas) e para testes.</p></div>
+<h3 id="js">No navegador: window.TabsHelper</h3>
+<div class="tabela"><table><thead><tr><th>Uso</th><th>Retorno</th><th>O que faz</th></tr></thead><tbody><tr><td><code>TabsHelper.abrir(id)</code></td><td><code>boolean</code></td><td>Abre a aba do painel, do botão ou do elemento com esse id, e as abas que o contêm. <code>false</code> se o id não existe ou não está dentro de abas.</td></tr><tr><td><code>TabsHelper.iniciar(raiz)</code></td><td>—</td><td>Prepara as abas dentro de <code>raiz</code> (padrão: <code>document</code>). Normalmente não é preciso: abas novas são preparadas sozinhas.</td></tr><tr><td>evento <code>tabs:mostrar</code></td><td>—</td><td>Disparado no painel que abriu, com bubble. <a href="#evento">Evento</a>.</td></tr></tbody></table></div>
+<p>Se outro script da página já usar o nome <code>window.TabsHelper</code>, as abas continuam funcionando, mas essa API não é criada.</p><h2 id="erros" data-titulo="Erros e mensagens">Erros e mensagens</h2>
+<p>Erros de uso viram <code>InvalidArgumentException</code> com mensagem em português, em vez de abas faltando sem explicação.</p><div class="tabela"><table><thead><tr><th>Mensagem</th><th>Quando</th><th>Correção</th></tr></thead><tbody><tr><td>Opção desconhecida em a aba &quot;X&quot;: ativo. Use: titulo, conteudo, ...</td><td>no <code>gerar()</code></td><td>Corrija o nome da opção (<code>ativa</code>).</td></tr><tr><td>Opção desconhecida em render(): ...</td><td>no <code>render()</code></td><td>Use só <code>id</code>, <code>estilo</code>, <code>vazio</code>, <code>classe</code>, <code>linha_unica</code>, <code>lembrar</code>, <code>assets</code>.</td></tr><tr><td>Cada aba precisa ser um array com a chave &quot;titulo&quot; em texto.</td><td>no <code>gerar()</code> / <code>render()</code></td><td>Na árvore em array, cada item precisa de <code>titulo</code> string ou número.</td></tr><tr><td>A chave &quot;abas&quot; de &quot;X&quot; precisa ser um array.</td><td>no <code>gerar()</code></td><td><code>abas</code> deve ser array (ou função que devolve array).</td></tr><tr><td>cada() espera array, Traversable, false ou null em $linhas; recebeu string.</td><td>no <code>cada()</code></td><td>Passe a lista de registros, não um valor.</td></tr><tr><td>cada() espera array ou função em $opcoes.</td><td>no <code>cada()</code></td><td>—</td></tr><tr><td>A função de $opcoes em cada() precisa devolver um array.</td><td>no <code>cada()</code></td><td>Devolva <code>[]</code> quando não houver opção.</td></tr><tr><td>Campo {x} não existe no registro. Disponíveis: ...</td><td>no <code>cada()</code></td><td>Use um dos campos listados (atenção a maiúsculas: <code>{GRUPO}</code> ≠ <code>{grupo}</code>).</td></tr><tr><td>Campo {x} não é texto: array.</td><td>no <code>cada()</code></td><td>Use a função de título para montar o texto.</td></tr><tr><td>O conteúdo da aba &quot;X&quot; precisa ser texto (HTML); recebeu array.</td><td>no <code>gerar()</code></td><td>A função deve imprimir ou retornar texto.</td></tr><tr><td><code>TypeError</code> (&quot;must be an instance of Closure&quot;, &quot;must be of type array&quot;)</td><td>na chamada</td><td>O 3º parâmetro de <code>cada()</code> precisa ser <code>function</code>; as opções de <code>aba()</code>, array.</td></tr></tbody></table></div>
+<div class="tabela"><table><thead><tr><th>Sintoma</th><th>Causa provável</th></tr></thead><tbody><tr><td>Abas aparecem todas, uma embaixo da outra, sem estilo</td><td>O CSS/JS não chegou: <code>assets</code> desligado sem <code>TabsHelper::assets()</code>, cache sem o trecho com os assets, ou CSP bloqueando inline.</td></tr><tr><td>Abas aparecem mas não trocam</td><td>O JS não executou: HTML inserido com <code>innerHTML</code> numa página que não tinha abas (veja <a href="#ajax">AJAX</a>) ou CSP.</td></tr><tr><td>Conteúdo aparece fora/acima das abas</td><td>O conteúdo foi impresso antes do <code>gerar()</code>, fora de uma função de aba (por exemplo, <code>echo</code> num laço antes de montar as abas).</td></tr><tr><td>DataTables desalinhado, gráfico vazio</td><td>Montado em aba oculta: use o <a href="#evento">evento <code>tabs:mostrar</code></a>.</td></tr><tr><td>Formulário não envia e não mostra erro</td><td>Campo obrigatório em aba oculta: veja <a href="#formularios">formulários</a>.</td></tr><tr><td>A aba lembrada &quot;pula&quot; para outra</td><td>Chave pela posição e a lista mudou de ordem: use <code>chave</code> fixa.</td></tr></tbody></table></div>
+<h2 id="exemplos" data-titulo="Exemplos">Exemplos</h2>
+<h3 id="exemplo-joomla">Relatório numa view do Joomla</h3>
+<div class="codigo"><div class="titulo-codigo">view.html.php</div><pre><code data-lang="php">// view.html.php
+$this-&gt;quinzenas = OrmTables::table(&#039;#__cnv_quinzenas&#039;)-&gt;orderBy(&#039;database&#039;, &#039;DESC&#039;)-&gt;limit(6)-&gt;get();
+$this-&gt;grupos    = OrmTables::table(&#039;#__cnv_grupos&#039;)-&gt;orderBy(&#039;grupo_cnv&#039;)-&gt;get();</code></pre></div>
+<div class="codigo"><div class="titulo-codigo">tmpl/default.php</div><pre><code data-lang="php">&lt;?php
+defined(&#039;_JEXEC&#039;) or die;
+
+$quinzenas = $this-&gt;quinzenas;
+$grupos = $this-&gt;grupos;
+$model = $this-&gt;getModel();
+
+echo TabsHelper::criar(&#039;ranking&#039;)
+    -&gt;lembrar()
+    -&gt;estilo(&#039;abas&#039;, &#039;botoes&#039;)
+    -&gt;vazio(&#039;&lt;p class=&quot;alert alert-info&quot;&gt;Sem dados para o período.&lt;/p&gt;&#039;)
+    -&gt;aba(&#039;Ranking Quinzenal&#039;, function ($sub) use ($quinzenas, $grupos, $model) {
+        $sub-&gt;cada($quinzenas, &#039;{quinzena}&#039;, function ($sub, $q) use ($grupos, $model) {
+            echo &#039;&lt;p&gt;Data base: &#039; . date(&#039;d/m/Y&#039;, strtotime($q-&gt;database)) . &#039;&lt;/p&gt;&#039;;
+
+            $sub-&gt;cada($grupos, &#039;GRUPO {grupo_cnv}&#039;, function ($sub, $g) use ($q, $model) {
+                $linhas = $model-&gt;ranking($q-&gt;id, $g-&gt;id);
+                include __DIR__ . &#039;/default_tabela.php&#039;;
+            }, [&#039;chave&#039; =&gt; &#039;g{id}&#039;]);
+        }, function ($q, $i) {
+            return [&#039;chave&#039; =&gt; &#039;q{id}&#039;, &#039;ativa&#039; =&gt; $i === 0];
+        });
+    }, [&#039;chave&#039; =&gt; &#039;quinzenal&#039;, &#039;icone&#039; =&gt; &#039;icon-calendar&#039;])
+    -&gt;aba(&#039;Ranking Final&#039;, function () use ($model) {
+        $linhas = $model-&gt;rankingFinal();
+        include __DIR__ . &#039;/default_tabela.php&#039;;
+    }, [&#039;chave&#039; =&gt; &#039;final&#039;, &#039;icone&#039; =&gt; &#039;icon-star&#039;])
+    -&gt;gerar();</code></pre></div>
+<h3 id="exemplo-laravel">Laravel (Blade)</h3>
+<p>Monte o HTML no controller (as funções ficam mais legíveis em PHP puro) e imprima sem escapar:</p><div class="codigo"><div class="titulo-codigo">PedidoController.php</div><pre><code data-lang="php">$abas = TabsHelper::criar(&#039;pedidos&#039;)
+    -&gt;cada($status, &#039;{nome}&#039;, function ($sub, $s) {
+        echo view(&#039;pedidos._lista&#039;, [&#039;pedidos&#039; =&gt; Pedido::where(&#039;status&#039;, $s-&gt;id)-&gt;get()])-&gt;render();
+    }, [&#039;chave&#039; =&gt; &#039;{slug}&#039;])
+    -&gt;gerar();
+
+return view(&#039;pedidos.index&#039;, [&#039;abas&#039; =&gt; $abas]);</code></pre></div>
+<div class="codigo"><div class="titulo-codigo">pedidos/index.blade.php</div><pre><code data-lang="html">{!! $abas !!}</code></pre></div>
+<h3 id="exemplo-php">PHP puro</h3>
+<div class="codigo"><pre><code data-lang="php">&lt;?php
+require __DIR__ . &#039;/helpers/TabsHelper.php&#039;;   // ou o autoload do Composer
+
+$meses = [&#039;Janeiro&#039;, &#039;Fevereiro&#039;, &#039;Março&#039;];
+?&gt;
+&lt;!doctype html&gt;
+&lt;html lang=&quot;pt-BR&quot;&gt;
+&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;title&gt;Fechamento&lt;/title&gt;&lt;/head&gt;
+&lt;body&gt;
+&lt;?php echo TabsHelper::criar(&#039;fechamento&#039;)
+    -&gt;cada($meses, &#039;{valor}&#039;, function ($sub, $mes) {
+        echo &#039;&lt;h3&gt;&#039; . $mes . &#039;&lt;/h3&gt;&#039;;
+    })
+    -&gt;gerar(); ?&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre></div>
+<h3 id="exemplo-imprimir">Imprimir todas as abas</h3>
+<p>Na impressão, só a aba aberta sai. Para imprimir todas, com o título antes de cada painel:</p><div class="codigo"><pre><code data-lang="css">@media print {
+    .th-tabs .th-painel[hidden] { display: block !important; }
+    .th-tabs &gt; .th-lista { display: none; }
+    .th-tabs .th-painel { break-inside: avoid; }
+}</code></pre></div>
+<h2 id="compatibilidade" data-titulo="Compatibilidade">Compatibilidade</h2>
+<div class="tabela"><table><thead><tr><th>Onde</th><th>Suporte</th></tr></thead><tbody><tr><td>PHP</td><td>7.0 a 8.5 (sintaxe PHP 7.0, sem extensão além do PCRE)</td></tr><tr><td>Plataforma</td><td>Joomla 3 a 6, Laravel e PHP puro. Não usa banco nem classes do Joomla.</td></tr><tr><td>Navegadores</td><td>Chrome, Edge, Firefox e Safari atuais. Não funciona no Internet Explorer. Sem <code>ResizeObserver</code>, as abas funcionam, só não reajustam ao redimensionar a janela.</td></tr><tr><td>CSS do site</td><td>Bootstrap, Tailwind ou nenhum: as classes têm prefixo <code>th-</code> e não usam nomes do Bootstrap. Pode conviver com as abas do Bootstrap na mesma página.</td></tr></tbody></table></div>
+<h2 id="veja-tambem" data-titulo="Veja também">Veja também</h2>
+<ul><li><a href="vitrine-js.html">Vitrine.js</a>: listagens com paginação e filtros, para o conteúdo das abas.</li><li><a href="date-helper.html">DateHelper</a> e <a href="format-helper.html">FormatHelper</a>: datas e números nos títulos e tabelas.</li><li><a href="include-helper.html">IncludeHelper</a>: carregar o helper sem Composer.</li></ul>
+<nav class="navegacao-paginas" aria-label="Navegação entre páginas"><a href="backup-database-helper.html"><small>← Anterior</small>BackupDatabaseHelper</a><a class="proxima" href="vigia-js.html"><small>Próxima →</small>Vigia.js</a></nav>
+<p class="rodape">Documentação de <code>DbConnectionHelper</code>, <code>DbTransactionHelper</code>, <code>OrmTables</code>, <code>OrmBase</code>, <code>InputHelper</code>, <code>ValidationHelper</code>, <code>DateHelper</code>, <code>ApiResponseHelper</code>, <code>LogHelper</code>, <code>PermissionHelper</code>, <code>UserHelper</code>, <code>CsvHelper</code>, <code>SheetToTableHelper</code>, <code>ExportHelper</code>, <code>FileHelper</code>, <code>AuditHelper</code>, <code>IncludeHelper</code>, <code>PlatformHelper</code>, <code>ChunkHelper</code>, <code>UploadMaster</code>, <code>QueueHelper</code>, <code>HttpHelper</code>, <code>LockHelper</code>, <code>CacheHelper</code>, <code>MailHelper</code>, <code>EmailSendHelper</code>, <code>RateLimitHelper</code>, <code>CryptoHelper</code>, <code>FormatHelper</code>, <code>DocumentoMaskerHelper</code>, <code>WebhookHelper</code>, <code>SettingsHelper</code>, <code>ArrayHelper</code>, <code>BackupDatabaseHelper</code>, <code>TabsHelper</code>, <code>Vigia.js</code> e <code>vitrine.js</code>.</p>
+</main>
+</div>
+</body>
+</html>
