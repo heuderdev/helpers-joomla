@@ -36,7 +36,7 @@ MailHelper::fake(); ... MailHelper::sent();            // testes
 ## EmailSendHelper (e-mail sem o mailer do Joomla: SMTP próprio, ElasticEmail, várias contas)
 
 ```php
-IncludeHelper::load('EmailSendHelper');                                 // traz o LogHelper (log "mail")
+IncludeHelper::load(['EmailSendHelper', 'LogHelper']);                // LogHelper é opcional (log "mail")
 EmailSendHelper::register('gmail', ['username' => 'x@gmail.com', 'password' => $senhaDeApp]);   // nome = provedor pronto
 EmailSendHelper::register('vendas', ['provider' => 'office365', 'username' => ..., 'password' => ...]);
 EmailSendHelper::register('elasticemail', ['api_key' => $key, 'from' => 'nao-responda@dominio.com']);

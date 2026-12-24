@@ -51,7 +51,7 @@ if (!$r[&#x27;success&#x27;]) {
 <li><strong>Sem dependências:</strong> um arquivo só. Não usa PHPMailer, Symfony Mailer nem o <code>JMail</code> do Joomla. Precisa de <strong>PHP 8.2+</strong> com <code>openssl</code> (TLS/SSL) e <code>mbstring</code>; usa <code>curl</code> e <code>fileinfo</code> se existirem.</li>
 <li><strong>Roda no Joomla, no Laravel e em PHP puro.</strong> O arquivo só bloqueia o acesso direto pela URL; não exige <code>_JEXEC</code>.</li>
 <li><strong>Nunca lança exceção</strong> em <code>send()</code>: o resultado volta no formato padrão dos helpers, <code>['success', 'status', 'mensagem', 'data', 'errors']</code>. Se preferir exceção, use <a href="#sendOrFail"><code>sendOrFail()</code></a>.</li>
-<li><strong>Log automático:</strong> se o <a href="log-helper.html">LogHelper</a> estiver carregado, cada envio e cada falha vai para a categoria <code>mail</code> (conexão, driver, destinatários, assunto e número de anexos; nunca a senha nem o corpo). Carregando pelo <a href="include-helper.html">IncludeHelper</a> (<code>IncludeHelper::load('EmailSendHelper')</code>), o LogHelper vem junto.</li>
+<li><strong>Log automático:</strong> se o <a href="log-helper.html">LogHelper</a> estiver carregado, cada envio e cada falha vai para a categoria <code>mail</code> (conexão, driver, destinatários, assunto e número de anexos; nunca a senha nem o corpo). O <a href="include-helper.html">IncludeHelper</a> não carrega o LogHelper junto (ele é opcional): para ter o log, carregue os dois, <code>IncludeHelper::load(['EmailSendHelper', 'LogHelper'])</code>.</li>
 </ul>
 
 <h3 id="quando-usar">EmailSendHelper ou MailHelper?</h3>
@@ -508,7 +508,7 @@ S: 535-5.7.8 Username and Password not accepted</code></pre></div>
 <h2 id="receitas" data-titulo="Receitas">Receitas</h2>
 <h3 id="receita-bootstrap">Registro no componente Joomla</h3>
 <div class="codigo"><div class="titulo-codigo">components/com_loja/loja.php</div><pre><code data-lang="php">require_once JPATH_COMPONENT . &#x27;/helpers/IncludeHelper.php&#x27;;
-IncludeHelper::load(&#x27;EmailSendHelper&#x27;);   // traz o LogHelper junto (logs dos envios)
+IncludeHelper::load([&#x27;EmailSendHelper&#x27;, &#x27;LogHelper&#x27;]);   // LogHelper: opcional, registra os envios
 
 $params = JComponentHelper::getParams(&#x27;com_loja&#x27;);
 
